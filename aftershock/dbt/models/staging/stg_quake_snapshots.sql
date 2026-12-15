@@ -8,14 +8,19 @@
   One row per quake per landed snapshot, typed. Everything downstream reads this, not the raw JSON.
 
   An incremental run loads only the snapshots it doesn't have. The dt filter limits which raw files it reads, and
-  starts a day early so a file that landed late is still picked up.
+  starts a day early so a file that landed late is still picked up. The date is looked up first and written into the
+  query, so Athena knows which files to skip before it starts reading.
 #}
+
+{% if is_incremental() %}
+    {% set since = run_query("select date_format(max(snapshot_at) - interval '1' day, '%Y-%m-%d') from " ~ this).columns[0].values()[0] %}
+{% endif %}
 
 with snapshots as (
     select metadata.generated as snapshot_id, features
     from {{ source('usgs', 'raw_feed') }}
-    {% if is_incremental() %}
-    where dt >= (select date_format(max(snapshot_at) - interval '1' day, '%Y-%m-%d') from {{ this }})
+    {% if is_incremental() and since %}
+    where dt >= '{{ since }}'
       and metadata.generated not in (select snapshot_id from {{ this }})
     {% endif %}
 )

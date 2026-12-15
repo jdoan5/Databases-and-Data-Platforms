@@ -317,8 +317,9 @@ for quakes first seen as `automatic`.
 
 1. **Is the feed still landing?** `dbt source freshness` fails the run if no snapshot has landed for two hours.
 2. **Build and test.** `dbt build` loads the new snapshots, rebuilds the tables and runs every test. It runs even if the
-   first step failed, so whatever did land is still loaded. A further test warns, without failing the run, about any
-   gap of more than 30 minutes in the last two days: nothing can fill one, but revisions may have been missed.
+   first step failed, so whatever did land is still loaded. Two more tests look for gaps in collection, which nothing
+   can fill: one of more than 30 minutes is a warning, and one of more than two hours fails the run, after the tables
+   are built.
 
 GitHub emails the owner when a scheduled run fails.
 
@@ -336,16 +337,22 @@ The job trades a token that GitHub signs for an hour of AWS credentials (OIDC), 
 The whole build was run with temporary credentials cut down to exactly this policy, and `simulate-principal-policy`
 confirms the denials.
 
-The repository has two Actions secrets, `AFTERSHOCK_ROLE_ARN` and `AFTERSHOCK_LAKE_BUCKET`. Neither is a credential:
-they keep the AWS account id and the bucket name out of the public logs. To set them after a deploy:
+The repository has three Actions secrets. None is a credential: they keep the AWS account id and the bucket names out
+of the public logs. The role's id is one of them because the credentials action prints it, and the account id can be
+decoded from it. To set them after a deploy, and again if the role is ever recreated:
 
 ```bash
 make -s output NAME=dbt_role_arn | gh secret set AFTERSHOCK_ROLE_ARN
 make -s output NAME=lake_bucket  | gh secret set AFTERSHOCK_LAKE_BUCKET
+aws iam get-role --role-name aftershock-dbt-role --query Role.RoleId --output text | gh secret set AFTERSHOCK_ROLE_ID
 ```
+
+Every step of the job can request the token, so the actions are pinned to commits and all 74 Python packages to
+versions ([`constraints.txt`](dbt/constraints.txt)). Nothing updates those pins by itself.
 
 ### Limits
 
+- **Renaming or transferring the repository stops the runs**, until the new name is in `ci.tf` and applied.
 - **An AWS account can hold only one GitHub identity provider.** If another project already has one, look it up in
   `ci.tf` instead of creating it.
 - **GitHub switches off scheduled workflows after 60 days without activity in a public repository.** It emails first, and

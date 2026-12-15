@@ -1,5 +1,6 @@
 -- Snapshots land every 15 minutes. Returns the gaps of more than 30 in the last two days, where revisions may have
 -- been missed. A warning, not a failure: nothing can fill a gap, and the models already allow for one.
+-- fail_on_long_gaps_in_collection covers the ones worth an email.
 {{ config(severity='warn') }}
 
 with snapshots as (

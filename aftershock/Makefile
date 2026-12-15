@@ -110,7 +110,7 @@ DBT_ARGS ?=
 dbt-venv: ## create the dbt venv (~/.cache/aftershock/dbt-venv)
 	$(PYTHON) -m venv $(DBT_VENV)
 	$(DBT_VENV)/bin/pip install -q --upgrade pip
-	$(DBT_VENV)/bin/pip install -q -r dbt/requirements.txt
+	$(DBT_VENV)/bin/pip install -q -r dbt/requirements.txt -c dbt/constraints.txt
 
 dbt-parse: ## check the dbt project without AWS
 	@AFTERSHOCK_LAKE_BUCKET=unused; export AFTERSHOCK_LAKE_BUCKET; $(DBT) parse

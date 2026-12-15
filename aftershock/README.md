@@ -24,7 +24,7 @@ would miss most of them ([why](#feed-choice-and-its-limits)).
 |---|---|---|---|
 | 1 | Land | Terraform: an S3 bucket, a Python Lambda that fetches the USGS feed every 15 minutes (EventBridge Scheduler) and stores the raw GeoJSON unchanged, partitioned by date; logs with 7-day retention; a $5 budget alert | Done: deployed 2026-12-14 and landing every 15 minutes ([results](#results)) |
 | 2 | Model | dbt on Athena with Iceberg tables: typed snapshots loaded incrementally (`MERGE`), every revision of each quake as history (SCD type 2), and its current state; dbt tests | Done: built 2026-12-15, matches an independent rebuild row for row ([results](#results-1)) |
-| 3 | Automate | A scheduled GitHub Actions run of `dbt build` against Athena, authenticated with OIDC (no stored AWS keys), with freshness and data tests | Role deployed, first run on GitHub pending |
+| 3 | Automate | A scheduled GitHub Actions run of `dbt build` against Athena, authenticated with OIDC (no stored AWS keys), with freshness and data tests | Done: first run on GitHub 2026-12-15 ([results](#results-2)) |
 | 4 | Show | The measured findings (magnitude drift after first report, time to review, deletions), a static dashboard on johnvdoan.com, and the measured monthly cost | Not started |
 
 ## Data
@@ -262,7 +262,8 @@ The definitions that matter:
 - **`valid_from` is USGS's own update time**, not when Aftershock noticed. The one exception: when a quake moves to
   a report that was last updated before the version it replaces, the new version starts where the old one ended.
 - **Withdrawn is not the same as gone.** Every quake leaves the feed at 24 hours old. One that leaves earlier was
-  withdrawn by USGS. The feed doesn't say so: it just stops listing it.
+  withdrawn by USGS. The feed doesn't say so: it just stops listing it. A withdrawn quake can come back, sometimes
+  under another agency's id, and its state then changes back too.
 - **Magnitude changes across scales are flagged** (`magnitude_type_changed`), because a move from `ml` to `mw`
   isn't like for like.
 - **`seen_from_first_report` is false** for quakes already listed when collection began, or resumed after a gap of
@@ -298,7 +299,7 @@ Run on 2026-12-15 against the first 6 hours of data:
 | `dbt build` | 29 of 29 pass: 4 models, 22 data tests, 3 unit tests, in about a minute |
 | Can the tests fail? | nine deliberate mistakes in the models (one round of linking, versions dated backwards, a gap ignored, ...) each gave a wrong answer that a unit test caught. A one-off check |
 | Independent check | a separate Python rebuild of the history from the raw files, sharing no code with the SQL: 349 of 349 versions identical in every column but the derived ones, and 317 of 317 quakes with the same state, revision count and magnitude change. It also matched after the first load and an earlier incremental one. A one-off check, not in the repo |
-| Cases it has already met | a quake whose id changed from `aka2026ysoxxw` to `us7000u678` (one quake, moved 6.4 km, magnitude 3.3 to 3.2), and 3 quakes withdrawn within a day |
+| Cases it has already met | a quake whose id changed from `aka2026ysoxxw` to `us7000u678` (one quake, moved 6.4 km, magnitude 3.3 to 3.2), and 3 quakes withdrawn within a day. One of those, `aka2026yrslqk`, came back 5 hours later under another agency's id, `av93070294`, and is still one quake |
 | Cost of a build | 43 statements scanning 9 MB; at Athena's 10 MB minimum per query, about $0.002, plus about $0.0005 of S3 writes |
 
 One build a day comes to about $0.08 a month at list price, on top of Stage 1's.
@@ -349,6 +350,19 @@ aws iam get-role --role-name aftershock-dbt-role --query Role.RoleId --output te
 
 Every step of the job can request the token, so the actions are pinned to commits and all 74 Python packages to
 versions ([`constraints.txt`](dbt/constraints.txt)). Nothing updates those pins by itself.
+
+### Results
+
+Two runs on GitHub on 2026-12-15, started by hand:
+
+| | |
+|---|---|
+| Result | 31 of 31 steps pass in both: 4 models, 24 data tests, 3 unit tests. About 2 minutes each |
+| Loaded by GitHub | 229 rows, from the one snapshot that had landed since the build before it |
+| In the tables after it | 72 snapshots, 16,281 rows, 438 quakes, 472 versions |
+| Independent check | the Python rebuild from Stage 2, run again on the larger data: 472 of 472 versions and 438 of 438 quakes match |
+| Logs | neither the account id, the bucket names' suffix nor the role's id appears in either |
+| Raw files read | exactly the files on or after the cutoff date: moving the cutoff from 14 to 15 December took the query from 11.45 MB to 10.68 MB, the size of that day's files |
 
 ### Limits
 

@@ -105,8 +105,10 @@ cost of about $0:
    through a change of id and tells one that USGS withdrew from one that merely
    aged out of the feed. 27 dbt tests, and an independent rebuild of the history
    in Python matches it row for row.
-3. Automate: `dbt build` on a schedule from GitHub Actions, with OIDC instead of
-   stored AWS keys.
+3. **Automate** (running): GitHub Actions checks every day that the feed is still
+   landing, then runs `dbt build`. It signs in to AWS with OIDC, so no key is
+   stored, through a role that only this repository's `main` branch can use and
+   that can't change the raw files.
 4. Show: the measured findings and a dashboard.
 
 ```bash

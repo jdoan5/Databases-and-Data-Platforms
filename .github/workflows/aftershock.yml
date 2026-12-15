@@ -1,0 +1,68 @@
+name: aftershock
+
+# Aftershock Stage 1 (aftershock/): the ingest Lambda's unit tests on the Python its runtime runs (python3.15),
+# and the Terraform's formatting and validity. No AWS credentials and no plan: validate needs neither, and the
+# workflow can't change anything in the account. The tests make no network calls beyond installing pytest and a
+# throwaway HTTP server on 127.0.0.1.
+
+on:
+  push:
+    paths:
+      - "aftershock/**"
+      - ".github/workflows/aftershock.yml"
+  pull_request:
+    paths:
+      - "aftershock/**"
+      - ".github/workflows/aftershock.yml"
+  workflow_dispatch:
+
+# Least privilege: both jobs only read the repository.
+permissions:
+  contents: read
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: aftershock/ingest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: aftershock/ingest/requirements-dev.txt
+
+      - name: Install pytest
+        run: pip install -r requirements-dev.txt
+
+      - name: Unit tests
+        run: python -m pytest -q
+
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: aftershock/infra
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.16.0"
+          terraform_wrapper: false
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff
+
+      # -backend=false: no state, no credentials. -lockfile=readonly: fail if the committed lock file doesn't
+      # cover this platform, instead of quietly resolving other provider builds.
+      - name: terraform init
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: terraform validate
+        run: terraform validate

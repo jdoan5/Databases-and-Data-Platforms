@@ -1,0 +1,2 @@
+# Test-only. The function itself needs nothing beyond the standard library and the boto3 Lambda ships.
+pytest==9.2.0

@@ -1,0 +1,19 @@
+# Terraform: values for this account, local state, plans, the provider cache, the built zip
+infra/terraform.tfvars
+infra/*.tfvars
+!infra/terraform.tfvars.example
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform/
+infra/.build/
+crash.log
+crash.*.log
+*.zip
+
+# Python (the Makefile's venv lives in ~/.cache/aftershock/venv; these are in case of a local one)
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/

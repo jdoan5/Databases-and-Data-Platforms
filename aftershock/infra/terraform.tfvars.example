@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (gitignored) and fill in. None of these belong in git.
+
+# aws sts get-caller-identity --query Account --output text
+aws_account_id = "123456789012"
+
+# aftershock-raw- plus `openssl rand -hex 3`
+bucket_name = "aftershock-raw-1a2b3c"
+
+# where the $5 budget's alerts go; AWS Budgets emails it directly, no confirmation step
+budget_email = "you@example.com"

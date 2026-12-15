@@ -1,0 +1,24 @@
+output "bucket" {
+  description = "The raw bucket"
+  value       = aws_s3_bucket.raw.bucket
+}
+
+output "function_name" {
+  description = "The ingest Lambda"
+  value       = aws_lambda_function.ingest.function_name
+}
+
+output "schedule_name" {
+  description = "The EventBridge Scheduler schedule, as group/name"
+  value       = "${aws_scheduler_schedule.ingest.group_name}/${aws_scheduler_schedule.ingest.name}"
+}
+
+output "log_group" {
+  description = "The function's CloudWatch log group (7-day retention)"
+  value       = aws_cloudwatch_log_group.ingest.name
+}
+
+output "ingest_role_arn" {
+  description = "The function's role, for aws iam simulate-principal-policy"
+  value       = aws_iam_role.ingest.arn
+}

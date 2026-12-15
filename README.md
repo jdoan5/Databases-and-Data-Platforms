@@ -5,12 +5,14 @@
 SQL and database engineering on one inventory domain: a schema with real
 constraints and triggers, that same schema scaled to five million rows and tuned
 with measurements rather than guesses, and a small API + dashboard reading from
-it. Plus one project on Google Cloud: from the tags on a website to monitored
-KPIs, with a published dashboard.
+it. Plus two cloud projects: on Google Cloud, from the tags on a website to
+monitored KPIs, with a published dashboard; on AWS, a lakehouse that keeps every
+revision of the USGS earthquake feed.
 
-Everything here is synthetic data generated from a fixed seed, apart from
-Google's public, obfuscated GA4 sample dataset, which Tagline also reads. No
-private customer or production data.
+Everything here is synthetic data generated from a fixed seed, apart from two
+public datasets: Google's obfuscated GA4 sample, which Tagline reads, and the
+USGS earthquake feed (public domain), which Aftershock reads. No private
+customer or production data.
 
 ---
 
@@ -82,6 +84,36 @@ npm ci && npm run dev    # http://localhost:5173/?debug=1
 
 Node 22.22+ or 24. The BigQuery, Spark and Airflow stages need a Google Cloud
 project; the Tagline README has the commands.
+
+### [`aftershock/`](aftershock/) — an AWS lakehouse for a feed that revises itself (in progress)
+
+The USGS earthquake feed keeps rewriting its records after the first report:
+magnitudes are revised on review, locations move, events are deleted.
+Aftershock lands a snapshot of the feed every 15 minutes, never overwriting
+one, so the revisions can be measured. Four stages, all Terraform, at a running
+cost of about $0:
+
+1. **Land** (deployed): a Python Lambda, run every 15 minutes by EventBridge
+   Scheduler, stores the past-day feed (about 215 events, 155 KB) in S3 byte for
+   byte, keyed by the feed's own generation time and written once, so a retry
+   finds the version already landed instead of duplicating it. Its role may only
+   add objects under `raw/usgs/` (a conditional `PutObject`), never overwrite,
+   read or delete one. 47 unit tests run in CI on the Lambda's Python 3.15, with
+   `terraform validate`; about $0.06 a month at full list price.
+2. Model: dbt on Athena with Iceberg tables, the current state of each event
+   and the history of every revision.
+3. Automate: `dbt build` on a schedule from GitHub Actions, with OIDC instead of
+   stored AWS keys.
+4. Show: the measured findings and a dashboard.
+
+```bash
+cd aftershock
+make venv test validate     # no AWS account needed
+```
+
+Python 3.13+ and Terraform 1.10+. Deploying needs an AWS account; the
+[Aftershock README](aftershock/README.md) has the steps and the IAM boundaries.
+The data is real: the USGS feed is public domain and holds no personal data.
 
 ### [`Centralized Inventory Management System/`](Centralized%20Inventory%20Management%20System/) — the schema everything else uses
 

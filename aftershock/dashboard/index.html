@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aftershock: what happens to an earthquake record after the first report</title>
+  <meta name="description" content="USGS publishes most earthquakes within minutes, then keeps changing the record. Aftershock keeps every version on AWS and measures how fast quakes are reviewed and how far magnitudes move.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#2d545e">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232d545e'/%3E%3Cpath d='M5 17h5l3-9 5 17 3-8h6' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <script>
+    // The portfolio site's theme mode (auto / light / dark), same localStorage key, so the choice carries across.
+    (() => {
+      try {
+        const stored = localStorage.getItem('theme-mode');
+        const mode = ['auto', 'light', 'dark'].includes(stored) ? stored : 'auto';
+        const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', mode === 'auto' ? (dark ? 'dark' : 'light') : mode);
+        document.documentElement.setAttribute('data-theme-mode', mode);
+      } catch {
+        document.documentElement.setAttribute('data-theme-mode', 'auto');
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/dashboard.css">
+  <script type="module" src="assets/dashboard.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the dashboard</a>
+
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="#main">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="rgba(255,255,255,.14)"/><path d="M5 17h5l3-9 5 17 3-8h6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Aftershock
+      </a>
+      <nav aria-label="Site">
+        <a href="https://johnvdoan.com/projects-database.html">Projects</a>
+        <a href="https://github.com/jdoan5/Databases-and-Data-Platforms/tree/main/aftershock">Code</a>
+        <button id="theme-toggle" class="theme-toggle" type="button">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>
+          <span class="theme-label">Auto</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="hero" aria-labelledby="page-title">
+      <h1 id="page-title">An earthquake's first report isn't its last</h1>
+      <p class="lead">USGS lists most quakes within minutes, then keeps changing the record: magnitudes are revised, locations move, some quakes are withdrawn. The public feed only shows the latest version. Aftershock saves a copy every 15 minutes, so the changes can be measured.</p>
+      <p class="stamp" id="stamp" aria-live="polite">Loading the data…</p>
+    </section>
+
+    <div id="load-error" class="error-banner" role="alert" hidden></div>
+
+    <dl class="tiles" id="tiles" aria-label="Totals"></dl>
+
+    <section class="block" id="findings" aria-label="Findings">
+      <div class="grid-2">
+        <div class="card">
+          <h2>How soon is a quake reviewed?</h2>
+          <p class="finding" id="review-finding"></p>
+          <figure>
+            <figcaption id="review-caption"><span class="caption">Share of listed earthquakes a person had reviewed, by age in hours. The rest were still automatic, or had been withdrawn.</span></figcaption>
+            <div class="chart" id="review-chart"></div>
+            <div class="visually-hidden" aria-live="polite" id="review-live"></div>
+          </figure>
+          <details class="table-view" id="review-table"><summary>Show as a table</summary></details>
+        </div>
+        <div class="card">
+          <h2>How far does a magnitude move?</h2>
+          <p class="finding" id="magnitude-finding"></p>
+          <figure>
+            <figcaption><span class="caption">Number of magnitude changes, by size of the change. Only changes on the same magnitude scale.</span></figcaption>
+            <div class="chart" id="magnitude-chart"></div>
+          </figure>
+          <details class="table-view" id="magnitude-table"><summary>Show as a table</summary></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="example-h">
+      <div class="card">
+        <h2 id="example-h">The quake that came back as another one</h2>
+        <p>On 14 December 2026 the Alaska Earthquake Center listed a small quake near Ugashik. It dropped out of the feed, then came back five hours later from the Alaska Volcano Observatory, with a new id, a new place and a much smaller magnitude. Matched on id alone, that is one quake deleted and one new quake. USGS lists both ids on the new record, so Aftershock follows it as one.</p>
+        <div class="table-wrap" id="example"></div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="networks-h">
+      <div class="card">
+        <h2 id="networks-h">Each network works differently</h2>
+        <p>Regional networks report to USGS in their own way. Some list a quake in minutes and review it later. Others hold it back until someone has.</p>
+        <div id="networks"></div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="biggest-h">
+      <div class="card">
+        <h2 id="biggest-h">Biggest magnitude changes on the same scale</h2>
+        <div class="table-wrap" id="biggest"></div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="how-h">
+      <div class="card">
+        <h2 id="how-h">How it works</h2>
+        <ol class="flow" aria-label="The pipeline, in order">
+          <li>USGS feed</li>
+          <li>Lambda, every 15 minutes</li>
+          <li>S3, write once</li>
+          <li>dbt on Athena, Iceberg tables</li>
+          <li>GitHub Actions, daily</li>
+          <li>This page</li>
+        </ol>
+        <ul class="plain">
+          <li><strong>Nothing is overwritten.</strong> Every copy of the feed is kept, so the tables can be rebuilt from the start at any time.</li>
+          <li><strong>Every version is kept.</strong> The model stores each quake's history as dated versions (SCD type 2) and follows it through a change of id.</li>
+          <li><strong>It is checked every day.</strong> dbt tests run with each build, and this page only gets new numbers from a build that passed.</li>
+          <li><strong>It costs about 15 cents a month</strong> at AWS list prices, rising to about 30 cents after a year as the history grows. Nothing runs between builds except the 15-minute copy.</li>
+          <li><strong>No AWS keys are stored.</strong> GitHub signs in for an hour at a time, with a role that can't change the raw data.</li>
+        </ul>
+        <p class="note">What it can't see: a change made and undone between two copies, and anything that happens after a quake leaves the feed at 24 hours old. The <a href="https://github.com/jdoan5/Databases-and-Data-Platforms/tree/main/aftershock#readme">README</a> has the models, the tests and the limits.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">Data: <a href="https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php">USGS earthquake feeds</a>, public domain. This page is a portfolio project, not a source of safety information: for that, use <a href="https://earthquake.usgs.gov/">USGS</a>.</div>
+  </footer>
+</body>
+</html>

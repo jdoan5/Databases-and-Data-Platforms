@@ -4,7 +4,7 @@
 
 An AWS lakehouse for a feed that rewrites its own history.
 
-The USGS publishes every earthquake within minutes, then keeps changing the record: an automatic magnitude
+The USGS publishes most earthquakes within minutes, then keeps changing the record: an automatic magnitude
 gets revised when a seismologist reviews it, the location moves, some events are deleted. On a sample day
 (2026-12-14) the feed held 216 events, 124 of them still `automatic`, and records were still being updated
 up to 20 hours after the quake. A pipeline that only keeps the latest value can't answer the obvious
@@ -13,7 +13,7 @@ questions: how far does a magnitude move after the first report, and how long do
 Aftershock lands a snapshot of the feed in S3 every 15 minutes and never overwrites one, models the snapshots
 in Athena as Apache Iceberg tables with dbt (the current state of each event, plus a history of every revision
 the snapshots show), and publishes the findings. It is deliberately small: a handful of AWS services, Terraform
-for all of it, and a running cost of about $0.
+for all of it, and a running cost of well under a dollar a month.
 
 Stage 1 reads the past-day feed, so it sees revisions made up to a day after the quake; the past-hour feed
 would miss most of them ([why](#feed-choice-and-its-limits)).
@@ -25,7 +25,7 @@ would miss most of them ([why](#feed-choice-and-its-limits)).
 | 1 | Land | Terraform: an S3 bucket, a Python Lambda that fetches the USGS feed every 15 minutes (EventBridge Scheduler) and stores the raw GeoJSON unchanged, partitioned by date; logs with 7-day retention; a $5 budget alert | Done: deployed 2026-12-14 and landing every 15 minutes ([results](#results)) |
 | 2 | Model | dbt on Athena with Iceberg tables: typed snapshots loaded incrementally (`MERGE`), every revision of each quake as history (SCD type 2), and its current state; dbt tests | Done: built 2026-12-15, matches an independent rebuild row for row ([results](#results-1)) |
 | 3 | Automate | A scheduled GitHub Actions run of `dbt build` against Athena, authenticated with OIDC (no stored AWS keys), with freshness and data tests | Done: first run on GitHub 2026-12-15 ([results](#results-2)) |
-| 4 | Show | The measured findings (magnitude drift after first report, time to review, deletions), a static dashboard on johnvdoan.com, and the measured monthly cost | Not started |
+| 4 | Show | The measured findings (magnitude drift after first report, time to review, deletions), a static dashboard on johnvdoan.com, and the measured monthly cost | Built, not published yet |
 
 ## Data
 
@@ -51,11 +51,10 @@ aftershock/
     handler.py               the Lambda: standard library and the runtime's boto3, nothing to package
     tests/                   pytest, with a recorded response of the real feed
   dbt/                       Stage 2: the models, their tests and the Athena profile
-../.github/workflows/aftershock-daily.yml   Stage 3: the daily dbt build
+  dashboard/                 Stage 4: the page, the script that writes its data, and that script's tests
+../.github/workflows/aftershock-daily.yml   Stage 3: the daily dbt build; Stage 4: publishing the page's data
 ../.github/workflows/aftershock.yml   CI: the tests on Python 3.15, terraform fmt and validate, dbt parse
 ```
-
-Stage 4 adds `dashboard/`.
 
 ---
 
@@ -116,7 +115,7 @@ Tests and Terraform checks need no AWS account:
 
 ```bash
 cd aftershock
-make venv test        # 47 tests, about 4 s; Python 3.13+ (CI runs them on 3.15, the Lambda runtime)
+make venv test        # 68 tests, about 4 s; Python 3.13+ (CI runs them on 3.15, the Lambda runtime)
 make validate         # terraform fmt -check and validate
 ```
 
@@ -373,3 +372,59 @@ Two runs on GitHub on 2026-12-15, started by hand:
   one click turns them back on. The raw feed is unaffected: it lands from AWS.
 - **A scheduled run can start late** when GitHub is busy. Nothing depends on the exact time: the next build loads
   whatever is missing.
+
+---
+
+## Stage 4: show it
+
+[`dashboard/`](dashboard/) is a static page: HTML, CSS and one script, with no framework and no chart library. It answers
+two questions, how soon a quake is reviewed and how far its magnitude moves, and walks through one quake that was
+withdrawn and came back under another agency's id.
+
+### How the page gets its data
+
+```
+dbt build passes  ->  export_snapshot.py runs 7 queries, checks the result  ->  snapshot.json  ->  aftershock-data branch  ->  the page
+```
+
+The page reads `snapshot.json` from the [`aftershock-data`](https://github.com/jdoan5/Databases-and-Data-Platforms/tree/aftershock-data)
+branch, which the daily run replaces. If that can't be read, it uses the copy saved beside it and says so. No visitor's
+browser talks to AWS.
+
+- **Bad data isn't published.** The export only runs after a build that passed, and refuses a file whose numbers
+  disagree with each other, or that holds anything like an AWS account id or a bucket name. The page then keeps its
+  last good data, and shows its date. An outage of more than two hours can hold it back for two daily runs.
+- **The two jobs are separate.** The one that signs in to AWS can't write to the repository. The one that writes to the
+  repository can't sign in to AWS.
+
+### Counting quakes fairly
+
+Some networks list a quake in minutes; others hold it back for hours, until someone has reviewed it. When collection
+began, the prompt ones from earlier that day had already been listed, so every quake newly listed but older than that was
+a slow one, and almost all were already reviewed. Counting them would have made reviews look much more complete than they
+are. So:
+
+- **The review chart and the network table only count earthquakes watched for their full 24 hours**: ones that happened
+  after collection began and are at least a day old. Ones first listed right after a gap in collection are left out.
+- **Every age on the review chart is the same group of quakes.** "Reviewed at 6 hours" is the share of those listed by
+  then that had also been reviewed by then. Letting each age count whichever quakes had reached it looks harmless, but
+  the line then moves as the group changes: a first version climbed from 17% to 25% in an hour when no quake had been
+  reviewed.
+- **A quake counts for the network that listed it first**, since another can take it over.
+- **Small groups wait.** The chart needs 30 quakes, and the table 10 from a network.
+- **Magnitude changes are only compared on the same scale.** A move from `ml` to `mw` isn't a correction of the same number.
+
+Times are when a copy of the feed first showed something, so they can be up to 15 minutes late.
+
+### Run it
+
+```bash
+make dashboard-data     # query the tables and rewrite dashboard/data/snapshot.json
+make dashboard-serve    # http://127.0.0.1:5290/
+make dashboard-publish  # copy the page into the portfolio repository; doesn't commit
+```
+
+### Cost
+
+About $0.15 a month at list price at first, rising to about $0.30 after a year as the history grows: $0.06 for the Lambda and raw storage, $0.08 for the daily build, and $0.01 for the
+export's seven queries, at Athena's 10 MB minimum each.

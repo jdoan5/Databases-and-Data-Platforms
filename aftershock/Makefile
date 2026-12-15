@@ -3,7 +3,7 @@
 # Stage 1 lands the USGS all_day feed in S3 every 15 minutes (ingest/ + infra/).
 # Stage 2 models it in Athena with dbt (dbt/ + infra/lake.tf).
 #
-#   make venv test                     the Lambda's unit tests, no AWS
+#   make venv test                     the unit tests, no AWS
 #   make fmt validate                  Terraform, no AWS
 #   make plan deploy                   needs AWS credentials and infra/terraform.tfvars
 #   make invoke ls logs                one manual run, the landed objects, recent log lines
@@ -40,7 +40,7 @@ PYTHON ?= $(shell for p in python3.15 python3.14 python3.13 python3; do \
 out = $$($(TF) output -raw $(1))
 
 .PHONY: help venv test fmt init validate plan deploy invoke output ls logs destroy tfvars-check \
-        dbt-venv dbt-parse dbt-fresh dbt-build dbt-refresh
+        dbt-venv dbt-parse dbt-fresh dbt-build dbt-refresh dashboard-data dashboard-serve dashboard-publish
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -55,9 +55,9 @@ venv: ## create the test venv (~/.cache/aftershock/venv) with pytest
 	$(VENV)/bin/pip install -q -r ingest/requirements-dev.txt
 	@echo "venv: $$($(VENV)/bin/python --version) at $(VENV)"
 
-test: ## unit tests for the Lambda (no network beyond 127.0.0.1, no AWS)
+test: ## unit tests for the Lambda and the dashboard export (no network beyond 127.0.0.1, no AWS)
 	@test -x $(VENV)/bin/python || { echo "run make venv first"; exit 2; }
-	cd ingest && $(VENV)/bin/python -m pytest -q
+	cd ingest && $(VENV)/bin/python -m pytest -q && $(VENV)/bin/python -m pytest -q ../dashboard
 
 fmt: ## terraform fmt (rewrites files)
 	terraform fmt -recursive infra
@@ -126,3 +126,17 @@ dbt-refresh: ## rebuild everything from the raw files
 
 destroy: init tfvars-check ## terraform destroy: both buckets go too, with everything landed and modelled
 	$(TF) destroy -input=false $(TF_ARGS)
+
+# --- Stage 4: the dashboard -----------------------------------------------------------------------------------
+PORTFOLIO ?= ../../jdoan5.github.io
+
+dashboard-data: ## query the tables and write dashboard/data/snapshot.json, the page's fallback copy
+	$(DBT_VENV)/bin/python dashboard/export_snapshot.py dashboard/data/snapshot.json
+
+dashboard-serve: ## serve the page at http://127.0.0.1:5290/ until Ctrl-C
+	cd dashboard && python3 -m http.server 5290 --bind 127.0.0.1
+
+dashboard-publish: ## copy the page into the portfolio's aftershock/ folder (no commit, no push)
+	@test -f $(PORTFOLIO)/CNAME || { echo "no portfolio repository at $(PORTFOLIO)"; exit 2; }
+	mkdir -p $(PORTFOLIO)/aftershock
+	cp -R dashboard/index.html dashboard/assets dashboard/data $(PORTFOLIO)/aftershock/

@@ -109,7 +109,8 @@ cost of about $0:
    landing, then runs `dbt build`. It signs in to AWS with OIDC, so no key is
    stored, through a role that only this repository's `main` branch can use and
    that can't change the raw files.
-4. Show: the measured findings and a dashboard.
+4. **Show** (built): a static dashboard that the daily run keeps up to date: how
+   soon quakes are reviewed, how far magnitudes move, and how networks differ.
 
 ```bash
 cd aftershock

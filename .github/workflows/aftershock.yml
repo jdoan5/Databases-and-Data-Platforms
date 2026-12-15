@@ -42,6 +42,10 @@ jobs:
       - name: Unit tests
         run: python -m pytest -q
 
+      # Stage 4: the checks on the dashboard's data.
+      - name: Dashboard export tests
+        run: python -m pytest -q ../dashboard
+
   terraform:
     runs-on: ubuntu-latest
     timeout-minutes: 10

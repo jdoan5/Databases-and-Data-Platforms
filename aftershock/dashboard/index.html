@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Aftershock: what happens to an earthquake record after the first report</title>
-  <meta name="description" content="USGS publishes most earthquakes within minutes, then keeps changing the record. Aftershock keeps every version on AWS and measures how fast quakes are reviewed and how far magnitudes move.">
+  <meta name="description" content="USGS publishes most earthquakes within minutes, then keeps changing the record. Aftershock saves a copy every 15 minutes on AWS and measures how fast quakes are reviewed and how far magnitudes move.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#2d545e">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232d545e'/%3E%3Cpath d='M5 17h5l3-9 5 17 3-8h6' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -116,7 +116,7 @@
         </ol>
         <ul class="plain">
           <li><strong>Nothing is overwritten.</strong> Every copy of the feed is kept, so the tables can be rebuilt from the start at any time.</li>
-          <li><strong>Every version is kept.</strong> The model stores each quake's history as dated versions (SCD type 2) and follows it through a change of id.</li>
+          <li><strong>Every version it sees is kept.</strong> The model stores each quake's history as dated versions (SCD type 2) and follows it through a change of id.</li>
           <li><strong>It is checked every day.</strong> dbt tests run with each build, and this page only gets new numbers from a build that passed.</li>
           <li><strong>It costs about 15 cents a month</strong> at AWS list prices, rising to about 30 cents after a year as the history grows. Nothing runs between builds except the 15-minute copy.</li>
           <li><strong>No AWS keys are stored.</strong> GitHub signs in for an hour at a time, with a role that can't change the raw data.</li>

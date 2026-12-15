@@ -1,0 +1,31 @@
+sources:
+  - name: usgs
+    schema: aftershock
+    tables:
+      - name: raw_feed
+        description: Every landed version of the USGS all_day feed, one row per file (defined in infra/lake.tf)
+
+models:
+  - name: stg_quake_snapshots
+    description: One row per quake per landed snapshot of the feed, typed
+    columns:
+      - name: snapshot_id
+        description: The feed's own generation time in epoch milliseconds, also the raw file's name
+        data_tests: [not_null]
+      - name: usgs_id
+        description: The id USGS preferred for this quake at the time of the snapshot; it can change
+        data_tests: [not_null]
+      - name: linked_ids
+        description: Every id USGS had linked to this quake at the time of the snapshot, the preferred one included
+        data_tests: [not_null]
+      - name: origin_at
+        description: When the quake happened (UTC), which is revised too
+        data_tests: [not_null]
+      - name: updated_at
+        description: When USGS last updated the record (UTC)
+        data_tests: [not_null]
+      - name: review_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [automatic, reviewed, deleted]

@@ -23,7 +23,7 @@ would miss most of them ([why](#feed-choice-and-its-limits)).
 | # | Stage | What it produces | Status |
 |---|---|---|---|
 | 1 | Land | Terraform: an S3 bucket, a Python Lambda that fetches the USGS feed every 15 minutes (EventBridge Scheduler) and stores the raw GeoJSON unchanged, partitioned by date; logs with 7-day retention; a $5 budget alert | Done: deployed 2026-12-14 and landing every 15 minutes ([results](#results)) |
-| 2 | Model | dbt on Athena with Iceberg tables: typed snapshots, the current state of each event (`MERGE`), and every revision of magnitude, status and location as history (SCD type 2); dbt tests | Not started |
+| 2 | Model | dbt on Athena with Iceberg tables: typed snapshots loaded incrementally (`MERGE`), every revision of each quake as history (SCD type 2), and its current state; dbt tests | Done: built 2026-12-15, matches an independent rebuild row for row ([results](#results-1)) |
 | 3 | Automate | A scheduled GitHub Actions run of `dbt build` against Athena, authenticated with OIDC (no stored AWS keys), with freshness and data tests | Not started |
 | 4 | Show | The measured findings (magnitude drift after first report, time to review, deletions), a static dashboard on johnvdoan.com, and the measured monthly cost | Not started |
 
@@ -36,24 +36,25 @@ minute and served with `Cache-Control: max-age=60`, about 150 KB for the ~214 ev
 
 The `id` is not stable. USGS documents it as the event's current *preferred* id, which may change over time.
 `properties.ids` lists every id associated with the event: 10 of the 214 events in one day's feed had more than
-one (`pr71541588` is also `us7000u66f`). Stage 2 has to resolve identity through `ids`, so that a change of
-preferred id counts as a re-key, not as one deleted event and one new one.
+one (`pr71541588` is also `us7000u66f`). Stage 2 resolves identity through `ids`, so that a change of
+preferred id counts as a re-key, not as one deleted event and one new one ([how](#the-models)).
 
 ## Layout
 
 ```
 aftershock/
   Makefile                   make help lists the targets
-  infra/                     Terraform: bucket, Lambda, schedule, IAM, logs, budget
+  infra/                     Terraform: Stage 1's bucket, Lambda, schedule, IAM, logs and budget; Stage 2's lake.tf
     terraform.tfvars.example copy to terraform.tfvars (gitignored): account id, bucket name, budget email
     .terraform.lock.hcl      the exact provider versions (AWS 6.75.0, archive 2.8.1), macOS arm64 and Linux hashes
   ingest/
     handler.py               the Lambda: standard library and the runtime's boto3, nothing to package
     tests/                   pytest, with a recorded response of the real feed
-../.github/workflows/aftershock.yml   CI: the tests on Python 3.15, terraform fmt and validate
+  dbt/                       Stage 2: the models, their tests and the Athena profile
+../.github/workflows/aftershock.yml   CI: the tests on Python 3.15, terraform fmt and validate, dbt parse
 ```
 
-Later stages add `dbt/` (Stage 2) and `dashboard/` (Stage 4).
+Stage 4 adds `dashboard/`.
 
 ---
 
@@ -95,8 +96,7 @@ s3://aftershock-raw-<6 hex>/raw/usgs/all_day/dt=2026-12-14/hour=22/1797286527000
 - **The objects are the feed's own multi-line GeoJSON:** the `FeatureCollection` header, its `metadata` and
   the first feature on line 1, one feature per line after that, and `bbox` on the last line. No single line is
   a JSON document, so Athena's usual JSON SerDes, which need one record per line, can't read the objects as they
-  are. Stage 2 needs the Amazon Ion Hive SerDe, which doesn't (one row per object, then `UNNEST` the features),
-  or a step that rewrites them.
+  are. Stage 2 reads them with the Amazon Ion Hive SerDe instead ([below](#the-raw-files-as-a-table)).
 - **One log line per run,** JSON, besides Lambda's START/END/REPORT lines:
 
   ```json
@@ -123,7 +123,7 @@ To deploy, with AWS credentials for the account and Terraform 1.10+:
 
 ```bash
 cp infra/terraform.tfvars.example infra/terraform.tfvars   # then fill in the three values
-make plan             # 15 to add
+make plan             # 24 to add: 15 for Stage 1, 9 for Stage 2
 make deploy           # terraform apply
 make invoke           # one run now; prints the key it wrote
 make -s output NAME=bucket   # any Terraform output: bucket, function_name, ingest_role_arn, ...
@@ -222,3 +222,79 @@ What it still can't see:
 - **Revisions after 24 hours.** An event leaves `all_day` a day after its origin time; a later review or
   deletion isn't captured. `all_week` would cover that at about 7× the storage.
 - **Two revisions inside one 15-minute window** show up as the last one: the poll keeps one snapshot per run.
+
+---
+
+## Stage 2: model the revisions
+
+### The raw files as a table
+
+`raw_feed` is an Athena table straight over the landed files, defined in [`infra/lake.tf`](infra/lake.tf):
+
+- **One row per file, read with the Ion SerDe.** The feed is one JSON document spread over many lines, which the
+  line-based JSON SerDes can't read. JSON is a subset of Amazon Ion, so the Ion SerDe can, with no step that
+  rewrites the files.
+- **Numbers are `decimal`.** The SerDe reads `2.5` as an exact decimal and fails on a cast to `double`; `decimal`
+  takes both the `2.5` and the `2` that the feed mixes in one field.
+- **Partition projection.** Athena works out the `dt` and `hour` partitions from a date range, so there is no
+  crawler to run and nothing to register as new hours land.
+
+### The models
+
+```
+raw_feed ─> stg_quake_snapshots ─┬─> quake_ids ─┐
+                                 └──────────────┴─> quake_revisions ─> quakes
+```
+
+| Model | One row per | What it does |
+|---|---|---|
+| `stg_quake_snapshots` | quake per snapshot | Typed, partitioned by day. Loads only snapshots it doesn't have, with an Iceberg `MERGE` on snapshot and id, so an overlapping run can't duplicate rows |
+| `quake_ids` | USGS id | Maps each id to one lasting `quake_id`. When another network's report takes over, the quake comes back under a new id; this keeps it one quake |
+| `quake_revisions` | version of a quake | The history (SCD type 2): `valid_from`, `valid_to`, `is_current`, the magnitude change and how far the epicentre moved |
+| `quakes` | quake | Its current values beside the first ones reported, the number of revisions, and whether it is still in the feed |
+
+The definitions that matter:
+
+- **A revision is a changed value, not a changed timestamp.** USGS often bumps `updated` without touching the
+  magnitude, type, location, depth, place, time or status. Those are not counted. A change that is later undone
+  counts as two.
+- **`valid_from` is USGS's own update time**, not when Aftershock noticed.
+- **Withdrawn is not the same as gone.** Every quake leaves the feed at 24 hours old. One that leaves earlier was
+  withdrawn by USGS. The feed doesn't say so: it just stops listing it.
+- **Magnitude changes across scales are flagged** (`magnitude_type_changed`), because a move from `ml` to `mw`
+  isn't like for like.
+- **`seen_from_first_report` is false** for quakes already listed when collection began, whose first values
+  weren't captured. Questions about the first report should leave those out.
+
+### Run it
+
+```bash
+make dbt-venv      # dbt 1.12 and dbt-athena 1.11, in ~/.cache/aftershock/dbt-venv
+make dbt-build     # builds the models and runs every test, loading only new snapshots
+make dbt-refresh   # rebuilds everything from the raw files
+```
+
+The workgroup cancels any query that would scan more than 1 GB. A daily run reads a day or two of raw files, about
+32 MB at most, but `make dbt-refresh` reads all of them, and at 16 MB a day it will pass 1 GB about two months
+after collection began. From then on, a full rebuild means raising `bytes_scanned_cutoff_per_query` first.
+
+### Results
+
+Run on 2026-12-15 against the first 5 hours of data:
+
+| | |
+|---|---|
+| Loaded | 24 snapshots, 5,541 rows, equal to the number of quakes the feed said each snapshot held |
+| Modelled | 312 quakes, 342 versions |
+| `dbt build` | 28 of 28 pass: 4 models, 22 data tests, 2 unit tests, in about a minute |
+| Independent check | a separate Python rebuild of the history from the raw files, sharing no code with the SQL: 342 of 342 versions and 312 of 312 quakes identical in every column, after the first load and again after an incremental one. A one-off check, not in the repo |
+| Cases it has already met | a quake whose id changed from `aka2026ysoxxw` to `us7000u678` (one quake, moved 6.4 km, magnitude 3.3 to 3.2), and 3 quakes withdrawn within a day |
+| Cost of a build | 42 queries scanning 8 MB; at Athena's 10 MB minimum per query, at most $0.002 |
+
+One build a day comes to about $0.06 a month at list price, on top of Stage 1's.
+
+### What it can't see
+
+A revision made and replaced between two snapshots 15 minutes apart, and anything after a quake's first 24 hours
+([why](#feed-choice-and-its-limits)). `reviewed_at` is when a review was first seen, so it is a review time only
+for quakes first seen as `automatic`.

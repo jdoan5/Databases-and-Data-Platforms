@@ -1,0 +1,15 @@
+# No secrets: dbt uses the AWS credentials of whoever runs it, and the Makefile passes the bucket name in.
+aftershock:
+  target: prod
+  outputs:
+    prod:
+      type: athena
+      region_name: us-east-1
+      database: awsdatacatalog
+      schema: aftershock
+      work_group: aftershock
+      s3_staging_dir: "s3://{{ env_var('AFTERSHOCK_LAKE_BUCKET') }}/athena-results/"
+      s3_data_dir: "s3://{{ env_var('AFTERSHOCK_LAKE_BUCKET') }}/tables/"
+      # every rebuild of an Iceberg table gets a location of its own
+      s3_data_naming: schema_table_unique
+      threads: 4

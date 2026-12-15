@@ -100,8 +100,11 @@ cost of about $0:
    add objects under `raw/usgs/` (a conditional `PutObject`), never overwrite,
    read or delete one. 47 unit tests run in CI on the Lambda's Python 3.15, with
    `terraform validate`; about $0.06 a month at full list price.
-2. Model: dbt on Athena with Iceberg tables, the current state of each event
-   and the history of every revision.
+2. **Model** (built): dbt on Athena with Iceberg tables, the history of every
+   revision (SCD type 2) and the current state of each quake. It follows a quake
+   through a change of id and tells one that USGS withdrew from one that merely
+   aged out of the feed. 24 dbt tests, and an independent rebuild of the history
+   in Python matches it row for row.
 3. Automate: `dbt build` on a schedule from GitHub Actions, with OIDC instead of
    stored AWS keys.
 4. Show: the measured findings and a dashboard.

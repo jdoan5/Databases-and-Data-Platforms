@@ -22,3 +22,13 @@ output "ingest_role_arn" {
   description = "The function's role, for aws iam simulate-principal-policy"
   value       = aws_iam_role.ingest.arn
 }
+
+output "lake_bucket" {
+  description = "The bucket for the Iceberg tables and Athena query results"
+  value       = aws_s3_bucket.lake.bucket
+}
+
+output "workgroup" {
+  description = "The Athena workgroup dbt runs in"
+  value       = aws_athena_workgroup.aftershock.name
+}

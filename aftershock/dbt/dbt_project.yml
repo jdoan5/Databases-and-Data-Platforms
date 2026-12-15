@@ -1,0 +1,17 @@
+name: aftershock
+version: "1.0"
+profile: aftershock
+
+model-paths: [models]
+test-paths: [tests]
+macro-paths: [macros]
+
+models:
+  aftershock:
+    +table_type: iceberg
+    +format: parquet
+    +persist_docs: {relation: true, columns: true}
+    staging:
+      +materialized: incremental
+    marts:
+      +materialized: table

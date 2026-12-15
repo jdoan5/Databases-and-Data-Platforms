@@ -1,0 +1,144 @@
+models:
+  - name: quake_ids
+    description: Maps every id USGS has preferred for a quake to one quake_id, the earliest id it is linked to. When USGS links two reports later on, the newer one's quake_id is retired, so look a stored id up here again
+    columns:
+      - name: usgs_id
+        data_tests: [unique, not_null]
+      - name: quake_id
+        data_tests: [not_null]
+
+  - name: quake_revisions
+    description: Every published version of every quake, with when it applied and what changed (SCD type 2)
+    columns:
+      - name: quake_id
+        data_tests: [not_null]
+      - name: version
+        description: 1 is the first version seen
+        data_tests: [not_null]
+      - name: valid_from
+        description: USGS's own update time when this version was first seen, and never before the version it replaced
+        data_tests: [not_null]
+      - name: valid_to
+        description: When the next version replaced it; null while it is current
+      - name: magnitude_change
+        description: Against the previous version. Only like for like when magnitude_type_changed is false
+      - name: moved_km
+        description: How far the epicentre moved from the previous version
+
+  - name: quakes
+    description: One row per quake, as it stands now, with its first reported values and whether it is still in the feed
+    columns:
+      - name: quake_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('quake_ids'), field: quake_id}
+      - name: revisions
+        description: How many times it changed after the first version seen
+        data_tests: [not_null]
+      - name: reviewed_at
+        description: First version seen as reviewed. Only a review time when first_review_status is automatic
+      - name: feed_state
+        description: in feed, aged out (left after 24 hours, as expected) or withdrawn (left early)
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [in feed, aged out, withdrawn]
+      - name: seen_from_first_report
+        description: False when the quake was already listed as collection began or resumed, so its first values may not be the first reported
+        data_tests: [not_null]
+
+# Fixture timestamps stop at milliseconds: dbt runs a unit test through a temporary Hive table, which takes no finer ones.
+unit_tests:
+  - name: linked_ids_are_one_quake
+    description: A quake keeps the id seen first through a change of id, and two reports joined by a third are one quake
+    model: quake_ids
+    given:
+      - input: ref('stg_quake_snapshots')
+        format: sql
+        rows: |
+          select cast(1797288681000 as bigint) as snapshot_id, 'us1' as usgs_id, array['us1'] as linked_ids
+          union all select 1797289581000, 'ak1', array['ak1', 'us1']
+          union all select 1797288681000, 'nc2', array['nc2']
+          union all select 1797288681000, 'nn2', array['nn2']
+          union all select 1797289581000, 'us2', array['nc2', 'nn2', 'us2']
+          union all select 1797288681000, 'ci3', array['ci3', 'us3']
+          union all select 1797289581000, 'ci3', array['ci3']
+          union all select 1797289581000, 'us3', array['us3']
+    expect:
+      rows:
+        - {usgs_id: us1, quake_id: us1}
+        - {usgs_id: ak1, quake_id: us1}
+        - {usgs_id: nc2, quake_id: nc2}
+        - {usgs_id: nn2, quake_id: nc2}
+        - {usgs_id: us2, quake_id: nc2}
+        # linked by mistake, then separated again
+        - {usgs_id: ci3, quake_id: ci3}
+        - {usgs_id: us3, quake_id: us3}
+
+  - name: revisions_are_changes_not_updates
+    description: A bumped update time or a new id alone is no revision, and a change that is undone counts twice
+    model: quake_revisions
+    given:
+      - input: ref('quake_ids')
+        rows:
+          - {usgs_id: ak1, quake_id: ak1}
+          - {usgs_id: us1, quake_id: ak1}
+      - input: ref('stg_quake_snapshots')
+        format: sql
+        rows: |
+          select cast(s as bigint) as snapshot_id, timestamp '2026-12-14 00:00:00.000' + s * interval '15' minute as snapshot_at,
+                 id as usgs_id, array[id] as linked_ids, 'earthquake' as event_type, substr(id, 1, 2) as network,
+                 'reviewed' as review_status, timestamp '2026-12-13 23:50:00.000' as origin_at,
+                 timestamp '2026-12-14 00:00:00.000' + u * interval '1' minute as updated_at,
+                 cast(m as decimal(4, 2)) as magnitude, 'ml' as magnitude_type, cast(-150.0 as decimal(9, 5)) as longitude,
+                 cast(61.0 as decimal(9, 5)) as latitude, cast(10.0 as decimal(9, 3)) as depth_km, 'Alaska' as place
+          from (values
+            (1, 'ak1', 2.0, 1),
+            (2, 'ak1', 2.0, 16),
+            (3, 'ak1', 2.4, 40),
+            (3, 'us1', 9.9, 41),
+            (4, 'us1', 2.0, 35),
+            (5, 'ak1', 2.0, 61)
+          ) as v (s, id, m, u)
+    expect:
+      rows:
+        - {version: 1, usgs_id: ak1, magnitude: 2.0, magnitude_change: null, is_current: false, valid_from: "2026-12-14 00:01:00.000"}
+        # both ids are listed here: the one seen first is followed
+        - {version: 2, usgs_id: ak1, magnitude: 2.4, magnitude_change: 0.4, is_current: false, valid_from: "2026-12-14 00:40:00.000"}
+        # us1 was updated before ak1's last version, so this one starts where that ended; its latest id is ak1
+        - {version: 3, usgs_id: ak1, magnitude: 2.0, magnitude_change: -0.4, is_current: true, valid_from: "2026-12-14 00:40:00.000"}
+
+  - name: withdrawn_is_not_aged_out
+    description: Leaving the feed before 24 hours is a withdrawal, and a quake first seen after a gap has no known first report
+    model: quakes
+    given:
+      - input: ref('stg_quake_snapshots')
+        format: sql
+        rows: |
+          select distinct timestamp '2026-12-15 00:00:00.000' + m * interval '1' minute as snapshot_at
+          from (values (0), (15), (30), (300), (315)) as v (m)
+      - input: ref('quake_revisions')
+        format: sql
+        rows: |
+          select id as quake_id, id as usgs_id, 1 as version, 'ak' as network, 'earthquake' as event_type, 'Alaska' as place,
+                 timestamp '2026-12-15 00:00:00.000' + origin * interval '1' minute as origin_at,
+                 cast(0 as decimal(9, 5)) as longitude, cast(0 as decimal(9, 5)) as latitude, cast(0 as decimal(9, 3)) as depth_km,
+                 'automatic' as review_status, cast(1 as decimal(4, 2)) as magnitude, 'ml' as magnitude_type, true as is_current,
+                 timestamp '2026-12-15 00:00:00.000' as valid_from,
+                 timestamp '2026-12-15 00:00:00.000' + first_seen * interval '1' minute as first_seen_at,
+                 timestamp '2026-12-15 00:00:00.000' + last_seen * interval '1' minute as last_seen_at
+          from (values
+            ('listed',    5,     15,  315),
+            ('old',      -1420,  0,   15),
+            ('gone',     -60,    0,   15),
+            ('after_gap', 200,   300, 315)
+          ) as v (id, origin, first_seen, last_seen)
+    expect:
+      rows:
+        - {quake_id: listed, feed_state: in feed, seen_from_first_report: true}
+        - {quake_id: old, feed_state: aged out, seen_from_first_report: false}
+        - {quake_id: gone, feed_state: withdrawn, seen_from_first_report: false}
+        - {quake_id: after_gap, feed_state: in feed, seen_from_first_report: false}

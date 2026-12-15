@@ -1,7 +1,7 @@
 name: aftershock
 
 # Aftershock Stage 1 (aftershock/): the ingest Lambda's unit tests on the Python its runtime runs (python3.15),
-# and the Terraform's formatting and validity. No AWS credentials and no plan: validate needs neither, and the
+# and the Terraform's formatting and validity. Stage 2: that the dbt project parses. No AWS credentials and no plan: validate needs neither, and the
 # workflow can't change anything in the account. The tests make no network calls beyond installing pytest and a
 # throwaway HTTP server on 127.0.0.1.
 
@@ -16,7 +16,7 @@ on:
       - ".github/workflows/aftershock.yml"
   workflow_dispatch:
 
-# Least privilege: both jobs only read the repository.
+# Least privilege: the jobs only read the repository.
 permissions:
   contents: read
 
@@ -66,3 +66,29 @@ jobs:
 
       - name: terraform validate
         run: terraform validate
+
+  # Refs, sources, tests, YAML and Jinja. The models run only against Athena, so building them is not done here.
+  dbt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: aftershock/dbt
+    env:
+      DBT_PROFILES_DIR: .
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+      AFTERSHOCK_LAKE_BUCKET: unused
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: aftershock/dbt/requirements.txt
+
+      - name: Install dbt
+        run: pip install -r requirements.txt
+
+      - name: dbt parse
+        run: dbt parse --warn-error

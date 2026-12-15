@@ -1,12 +1,14 @@
 # Aftershock
 #
 # Stage 1 lands the USGS all_day feed in S3 every 15 minutes (ingest/ + infra/).
+# Stage 2 models it in Athena with dbt (dbt/ + infra/lake.tf).
 #
 #   make venv test                     the Lambda's unit tests, no AWS
 #   make fmt validate                  Terraform, no AWS
 #   make plan deploy                   needs AWS credentials and infra/terraform.tfvars
 #   make invoke ls logs                one manual run, the landed objects, recent log lines
 #   make -s output NAME=bucket         one Terraform output (plain `terraform output` can't see the providers)
+#   make dbt-venv dbt-build            install dbt, then build and test the models in Athena
 #   make destroy                       removes everything, the landed data included
 #
 # The repo lives in iCloud Drive, so the heavy generated things stay out of it: Terraform's providers and
@@ -17,6 +19,7 @@ SHELL := /bin/bash
 
 CACHE  := $(HOME)/.cache/aftershock
 VENV   := $(CACHE)/venv
+DBT_VENV := $(CACHE)/dbt-venv
 export TF_DATA_DIR := $(CACHE)/terraform
 export PYTHONDONTWRITEBYTECODE := 1
 
@@ -36,11 +39,12 @@ PYTHON ?= $(shell for p in python3.15 python3.14 python3.13 python3; do \
 # Read a Terraform output inside a recipe (the shell expands it when the recipe runs, not when make parses).
 out = $$($(TF) output -raw $(1))
 
-.PHONY: help venv test fmt init validate plan deploy invoke output ls logs destroy tfvars-check
+.PHONY: help venv test fmt init validate plan deploy invoke output ls logs destroy tfvars-check \
+        dbt-venv dbt-parse dbt-build dbt-refresh
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
-	  | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+	  | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 # --- local: no AWS ----------------------------------------------------------------------------------------------
 
@@ -95,5 +99,27 @@ ls: ## list the landed objects (newest last)
 logs: ## the function's log lines since SINCE (default 1h)
 	@$(AWS) logs tail "$(call out,log_group)" --since $(SINCE) --format short
 
-destroy: init tfvars-check ## terraform destroy: the bucket goes too, with everything landed in it
+# --- Stage 2: dbt on Athena --------------------------------------------------------------------------------------
+
+# target/ and logs/ are generated on every run, so they stay out of iCloud too.
+DBT = cd dbt && DBT_PROFILES_DIR=. DBT_TARGET_PATH=$(CACHE)/dbt-target DBT_LOG_PATH=$(CACHE)/dbt-logs \
+      DBT_SEND_ANONYMOUS_USAGE_STATS=false $(DBT_VENV)/bin/dbt
+# extra arguments, e.g. make dbt-build DBT_ARGS="--select quakes"
+DBT_ARGS ?=
+
+dbt-venv: ## create the dbt venv (~/.cache/aftershock/dbt-venv)
+	$(PYTHON) -m venv $(DBT_VENV)
+	$(DBT_VENV)/bin/pip install -q --upgrade pip
+	$(DBT_VENV)/bin/pip install -q -r dbt/requirements.txt
+
+dbt-parse: ## check the dbt project without AWS
+	@AFTERSHOCK_LAKE_BUCKET=unused; export AFTERSHOCK_LAKE_BUCKET; $(DBT) parse
+
+dbt-build: ## build the models and run every test, loading only new snapshots
+	@AFTERSHOCK_LAKE_BUCKET="$(call out,lake_bucket)"; export AFTERSHOCK_LAKE_BUCKET; $(DBT) build $(DBT_ARGS)
+
+dbt-refresh: ## rebuild everything from the raw files
+	@AFTERSHOCK_LAKE_BUCKET="$(call out,lake_bucket)"; export AFTERSHOCK_LAKE_BUCKET; $(DBT) build --full-refresh $(DBT_ARGS)
+
+destroy: init tfvars-check ## terraform destroy: both buckets go too, with everything landed and modelled
 	$(TF) destroy -input=false $(TF_ARGS)

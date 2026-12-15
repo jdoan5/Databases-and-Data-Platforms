@@ -158,8 +158,8 @@ resource "aws_athena_workgroup" "aftershock" {
     # Callers can't opt out of the result location or the scan limit.
     enforce_workgroup_configuration = true
 
-    # A query that would scan more than 1 GB is cancelled: half a cent at $5 per TB. A daily run reads a day or
-    # two of raw files (about 32 MB).
+    # A query that would scan more than 1 GB is cancelled: half a cent at $5 per TB. A daily run reads two or
+    # three dates of raw files (32 to 47 MB).
     bytes_scanned_cutoff_per_query = 1073741824
 
     result_configuration {

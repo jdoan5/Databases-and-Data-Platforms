@@ -249,7 +249,7 @@ raw_feed ─> stg_quake_snapshots ─┬─> quake_ids ─┐
 | Model | One row per | What it does |
 |---|---|---|
 | `stg_quake_snapshots` | quake per snapshot | Typed, partitioned by day. Loads only snapshots it doesn't have, with an Iceberg `MERGE` on snapshot and id, so an overlapping run can't duplicate rows |
-| `quake_ids` | USGS id | Maps each id to one lasting `quake_id`. When another network's report takes over, the quake comes back under a new id; this keeps it one quake |
+| `quake_ids` | USGS id | Maps each id to one `quake_id`, the earliest id it is linked to. When another network's report takes over, the quake comes back under a new id; this keeps it one quake |
 | `quake_revisions` | version of a quake | The history (SCD type 2): `valid_from`, `valid_to`, `is_current`, the magnitude change and how far the epicentre moved |
 | `quakes` | quake | Its current values beside the first ones reported, the number of revisions, and whether it is still in the feed |
 
@@ -258,13 +258,17 @@ The definitions that matter:
 - **A revision is a changed value, not a changed timestamp.** USGS often bumps `updated` without touching the
   magnitude, type, location, depth, place, time or status. Those are not counted. A change that is later undone
   counts as two.
-- **`valid_from` is USGS's own update time**, not when Aftershock noticed.
+- **`valid_from` is USGS's own update time**, not when Aftershock noticed. The one exception: when a quake moves to
+  a report that was last updated before the version it replaces, the new version starts where the old one ended.
 - **Withdrawn is not the same as gone.** Every quake leaves the feed at 24 hours old. One that leaves earlier was
   withdrawn by USGS. The feed doesn't say so: it just stops listing it.
 - **Magnitude changes across scales are flagged** (`magnitude_type_changed`), because a move from `ml` to `mw`
   isn't like for like.
-- **`seen_from_first_report` is false** for quakes already listed when collection began, whose first values
-  weren't captured. Questions about the first report should leave those out.
+- **`seen_from_first_report` is false** for quakes already listed when collection began, or resumed after a gap of
+  more than 30 minutes, whose first values may not have been captured. Questions about the first report should
+  leave those out.
+- **A `quake_id` can be retired.** If USGS links two separately listed reports later on, they become one quake under
+  the older id at the next build. Look a stored id up again in `quake_ids`.
 
 ### Run it
 
@@ -274,27 +278,31 @@ make dbt-build     # builds the models and runs every test, loading only new sna
 make dbt-refresh   # rebuilds everything from the raw files
 ```
 
-The workgroup cancels any query that would scan more than 1 GB. A daily run reads a day or two of raw files, about
-32 MB at most, but `make dbt-refresh` reads all of them, and at 16 MB a day it will pass 1 GB about two months
-after collection began. From then on, a full rebuild means raising `bytes_scanned_cutoff_per_query` first.
+The workgroup cancels any query that would scan more than 1 GB. A daily run reads two or three dates of raw
+files, 32 to 47 MB, but `make dbt-refresh` reads all of them, and at 16 MB a day that passes 1 GB about two months
+after collection began, around 19 February 2027. From then on, raise `bytes_scanned_cutoff_per_query` in
+[`infra/lake.tf`](infra/lake.tf) **before** a refresh: dbt drops the old table first, so a refresh stopped by the
+limit leaves no table, and `make dbt-build` fails as well until the limit is raised. Nothing is lost, since every
+table can be rebuilt from the raw files.
 
 ### Results
 
-Run on 2026-12-15 against the first 5 hours of data:
+Run on 2026-12-15 against the first 6 hours of data:
 
 | | |
 |---|---|
-| Loaded | 24 snapshots, 5,541 rows, equal to the number of quakes the feed said each snapshot held |
-| Modelled | 312 quakes, 342 versions |
-| `dbt build` | 28 of 28 pass: 4 models, 22 data tests, 2 unit tests, in about a minute |
-| Independent check | a separate Python rebuild of the history from the raw files, sharing no code with the SQL: 342 of 342 versions and 312 of 312 quakes identical in every column, after the first load and again after an incremental one. A one-off check, not in the repo |
+| Loaded | 26 snapshots, 6,014 rows, equal to the number of quakes the feed said each snapshot held |
+| Modelled | 317 quakes, 349 versions |
+| `dbt build` | 29 of 29 pass: 4 models, 22 data tests, 3 unit tests, in about a minute |
+| Can the tests fail? | nine deliberate mistakes in the models (one round of linking, versions dated backwards, a gap ignored, ...) each gave a wrong answer that a unit test caught. A one-off check |
+| Independent check | a separate Python rebuild of the history from the raw files, sharing no code with the SQL: 349 of 349 versions identical in every column but the derived ones, and 317 of 317 quakes with the same state, revision count and magnitude change. It also matched after the first load and an earlier incremental one. A one-off check, not in the repo |
 | Cases it has already met | a quake whose id changed from `aka2026ysoxxw` to `us7000u678` (one quake, moved 6.4 km, magnitude 3.3 to 3.2), and 3 quakes withdrawn within a day |
-| Cost of a build | 42 queries scanning 8 MB; at Athena's 10 MB minimum per query, at most $0.002 |
+| Cost of a build | 43 statements scanning 9 MB; at Athena's 10 MB minimum per query, about $0.002, plus about $0.0005 of S3 writes |
 
-One build a day comes to about $0.06 a month at list price, on top of Stage 1's.
+One build a day comes to about $0.08 a month at list price, on top of Stage 1's.
 
 ### What it can't see
 
-A revision made and replaced between two snapshots 15 minutes apart, and anything after a quake's first 24 hours
+A revision made and replaced between two snapshots 15 minutes apart, or anything after a quake's first 24 hours
 ([why](#feed-choice-and-its-limits)). `reviewed_at` is when a review was first seen, so it is a review time only
 for quakes first seen as `automatic`.

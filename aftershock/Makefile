@@ -40,7 +40,7 @@ PYTHON ?= $(shell for p in python3.15 python3.14 python3.13 python3; do \
 out = $$($(TF) output -raw $(1))
 
 .PHONY: help venv test fmt init validate plan deploy invoke output ls logs destroy tfvars-check \
-        dbt-venv dbt-parse dbt-build dbt-refresh
+        dbt-venv dbt-parse dbt-fresh dbt-build dbt-refresh
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -114,6 +114,9 @@ dbt-venv: ## create the dbt venv (~/.cache/aftershock/dbt-venv)
 
 dbt-parse: ## check the dbt project without AWS
 	@AFTERSHOCK_LAKE_BUCKET=unused; export AFTERSHOCK_LAKE_BUCKET; $(DBT) parse
+
+dbt-fresh: ## fail if no snapshot has landed for two hours
+	@AFTERSHOCK_LAKE_BUCKET="$(call out,lake_bucket)"; export AFTERSHOCK_LAKE_BUCKET; $(DBT) source freshness $(DBT_ARGS)
 
 dbt-build: ## build the models and run every test, loading only new snapshots
 	@AFTERSHOCK_LAKE_BUCKET="$(call out,lake_bucket)"; export AFTERSHOCK_LAKE_BUCKET; $(DBT) build $(DBT_ARGS)

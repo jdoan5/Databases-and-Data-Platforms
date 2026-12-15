@@ -32,3 +32,8 @@ output "workgroup" {
   description = "The Athena workgroup dbt runs in"
   value       = aws_athena_workgroup.aftershock.name
 }
+
+output "dbt_role_arn" {
+  description = "The role GitHub Actions assumes to run dbt"
+  value       = aws_iam_role.dbt.arn
+}

@@ -1,0 +1,62 @@
+name: aftershock-daily
+
+# Aftershock Stage 3 (aftershock/): once a day, check that the raw feed is still landing, then load the new
+# snapshots and rebuild and test the tables in Athena. GitHub emails the owner when a scheduled run fails.
+#
+# No AWS key is stored. The job trades a token GitHub signs for an hour of credentials from a role that only this
+# repository's main branch can assume (aftershock/infra/ci.tf). The two secrets aren't credentials: they keep the
+# AWS account id and the bucket name out of this public repository's logs.
+
+on:
+  schedule:
+    - cron: "23 7 * * *" # 07:23 UTC; off the hour, when GitHub's schedule queue is shorter
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # to request the token
+
+# Two builds at once would both replace the same tables.
+concurrency:
+  group: aftershock-daily
+  cancel-in-progress: false
+
+jobs:
+  dbt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: aftershock/dbt
+    env:
+      DBT_PROFILES_DIR: .
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+      AFTERSHOCK_LAKE_BUCKET: ${{ secrets.AFTERSHOCK_LAKE_BUCKET }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: aftershock/dbt/requirements.txt
+
+      - name: Install dbt
+        run: pip install -r requirements.txt
+
+      # Pinned to a commit, since this is the step that handles the credentials.
+      - name: Get AWS credentials
+        id: aws
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AFTERSHOCK_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Is the feed still landing?
+        run: dbt source freshness
+
+      # Runs even if the feed has stopped, so the snapshots that did land are still loaded.
+      - name: Build and test
+        if: ${{ !cancelled() && steps.aws.outcome == 'success' }}
+        run: dbt build

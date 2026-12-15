@@ -4,6 +4,13 @@ sources:
     tables:
       - name: raw_feed
         description: Every landed version of the USGS all_day feed, one row per file (defined in infra/lake.tf)
+        # The feed lands every 15 minutes. `dbt source freshness` fails if nothing has for two hours.
+        config:
+          loaded_at_field: cast(from_unixtime(metadata.generated / 1e3) at time zone 'UTC' as timestamp(3))
+          freshness:
+            error_after: {count: 2, period: hour}
+            # reads two dates of raw files, not all of them
+            filter: dt >= date_format(current_date - interval '1' day, '%Y-%m-%d')
 
 models:
   - name: stg_quake_snapshots

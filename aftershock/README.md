@@ -24,7 +24,7 @@ would miss most of them ([why](#feed-choice-and-its-limits)).
 |---|---|---|---|
 | 1 | Land | Terraform: an S3 bucket, a Python Lambda that fetches the USGS feed every 15 minutes (EventBridge Scheduler) and stores the raw GeoJSON unchanged, partitioned by date; logs with 7-day retention; a $5 budget alert | Done: deployed 2026-12-14 and landing every 15 minutes ([results](#results)) |
 | 2 | Model | dbt on Athena with Iceberg tables: typed snapshots loaded incrementally (`MERGE`), every revision of each quake as history (SCD type 2), and its current state; dbt tests | Done: built 2026-12-15, matches an independent rebuild row for row ([results](#results-1)) |
-| 3 | Automate | A scheduled GitHub Actions run of `dbt build` against Athena, authenticated with OIDC (no stored AWS keys), with freshness and data tests | Not started |
+| 3 | Automate | A scheduled GitHub Actions run of `dbt build` against Athena, authenticated with OIDC (no stored AWS keys), with freshness and data tests | Role deployed, first run on GitHub pending |
 | 4 | Show | The measured findings (magnitude drift after first report, time to review, deletions), a static dashboard on johnvdoan.com, and the measured monthly cost | Not started |
 
 ## Data
@@ -44,13 +44,14 @@ preferred id counts as a re-key, not as one deleted event and one new one ([how]
 ```
 aftershock/
   Makefile                   make help lists the targets
-  infra/                     Terraform: Stage 1's bucket, Lambda, schedule, IAM, logs and budget; Stage 2's lake.tf
+  infra/                     Terraform: Stage 1's bucket, Lambda, schedule, IAM, logs and budget; Stage 2's lake.tf; Stage 3's ci.tf
     terraform.tfvars.example copy to terraform.tfvars (gitignored): account id, bucket name, budget email
     .terraform.lock.hcl      the exact provider versions (AWS 6.75.0, archive 2.8.1), macOS arm64 and Linux hashes
   ingest/
     handler.py               the Lambda: standard library and the runtime's boto3, nothing to package
     tests/                   pytest, with a recorded response of the real feed
   dbt/                       Stage 2: the models, their tests and the Athena profile
+../.github/workflows/aftershock-daily.yml   Stage 3: the daily dbt build
 ../.github/workflows/aftershock.yml   CI: the tests on Python 3.15, terraform fmt and validate, dbt parse
 ```
 
@@ -123,7 +124,7 @@ To deploy, with AWS credentials for the account and Terraform 1.10+:
 
 ```bash
 cp infra/terraform.tfvars.example infra/terraform.tfvars   # then fill in the three values
-make plan             # 24 to add: 15 for Stage 1, 9 for Stage 2
+make plan             # 27 to add: 15 for Stage 1, 9 for Stage 2, 3 for Stage 3
 make deploy           # terraform apply
 make invoke           # one run now; prints the key it wrote
 make -s output NAME=bucket   # any Terraform output: bucket, function_name, ingest_role_arn, ...
@@ -274,6 +275,7 @@ The definitions that matter:
 
 ```bash
 make dbt-venv      # dbt 1.12 and dbt-athena 1.11, in ~/.cache/aftershock/dbt-venv
+make dbt-fresh     # fails if nothing has landed for two hours
 make dbt-build     # builds the models and runs every test, loading only new snapshots
 make dbt-refresh   # rebuilds everything from the raw files
 ```
@@ -306,3 +308,47 @@ One build a day comes to about $0.08 a month at list price, on top of Stage 1's.
 A revision made and replaced between two snapshots 15 minutes apart, or anything after a quake's first 24 hours
 ([why](#feed-choice-and-its-limits)). `reviewed_at` is when a review was first seen, so it is a review time only
 for quakes first seen as `automatic`.
+
+---
+
+## Stage 3: run it every day
+
+[`aftershock-daily.yml`](../.github/workflows/aftershock-daily.yml) runs on GitHub Actions at 07:23 UTC, and on demand:
+
+1. **Is the feed still landing?** `dbt source freshness` fails the run if no snapshot has landed for two hours.
+2. **Build and test.** `dbt build` loads the new snapshots, rebuilds the tables and runs every test. It runs even if the
+   first step failed, so whatever did land is still loaded. A further test warns, without failing the run, about any
+   gap of more than 30 minutes in the last two days: nothing can fill one, but revisions may have been missed.
+
+GitHub emails the owner when a scheduled run fails.
+
+### No stored AWS key
+
+The job trades a token that GitHub signs for an hour of AWS credentials (OIDC), from a role defined in
+[`infra/ci.tf`](infra/ci.tf):
+
+| | |
+|---|---|
+| Who can use it | only jobs on this repository's `main` branch: the trust policy matches the token's `sub` claim exactly. A pull request's token carries a different `sub`, so a fork can't |
+| It may | read the raw files; create, replace and delete tables in the `aftershock` database, and their files under `tables/`; run queries in the `aftershock` workgroup, which stops any scan over 1 GB |
+| It can't | write or delete raw files, change the raw table, touch any other bucket, database or workgroup, or change IAM |
+
+The whole build was run with temporary credentials cut down to exactly this policy, and `simulate-principal-policy`
+confirms the denials.
+
+The repository has two Actions secrets, `AFTERSHOCK_ROLE_ARN` and `AFTERSHOCK_LAKE_BUCKET`. Neither is a credential:
+they keep the AWS account id and the bucket name out of the public logs. To set them after a deploy:
+
+```bash
+make -s output NAME=dbt_role_arn | gh secret set AFTERSHOCK_ROLE_ARN
+make -s output NAME=lake_bucket  | gh secret set AFTERSHOCK_LAKE_BUCKET
+```
+
+### Limits
+
+- **An AWS account can hold only one GitHub identity provider.** If another project already has one, look it up in
+  `ci.tf` instead of creating it.
+- **GitHub switches off scheduled workflows after 60 days without activity in a public repository.** It emails first, and
+  one click turns them back on. The raw feed is unaffected: it lands from AWS.
+- **A scheduled run can start late** when GitHub is busy. Nothing depends on the exact time: the next build loads
+  whatever is missing.

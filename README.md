@@ -103,7 +103,7 @@ cost of about $0:
 2. **Model** (built): dbt on Athena with Iceberg tables, the history of every
    revision (SCD type 2) and the current state of each quake. It follows a quake
    through a change of id and tells one that USGS withdrew from one that merely
-   aged out of the feed. 25 dbt tests, and an independent rebuild of the history
+   aged out of the feed. 26 dbt tests, and an independent rebuild of the history
    in Python matches it row for row.
 3. Automate: `dbt build` on a schedule from GitHub Actions, with OIDC instead of
    stored AWS keys.

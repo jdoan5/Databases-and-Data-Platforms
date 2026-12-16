@@ -111,13 +111,13 @@
           <li>Lambda, every 15 minutes</li>
           <li>S3, write once</li>
           <li>dbt on Athena, Iceberg tables</li>
-          <li>GitHub Actions, daily</li>
+          <li>GitHub Actions, scheduled daily</li>
           <li>This page</li>
         </ol>
         <ul class="plain">
           <li><strong>Nothing is overwritten.</strong> Every copy of the feed is kept, so the tables can be rebuilt from the start at any time.</li>
           <li><strong>Every version it sees is kept.</strong> The model stores each quake's history as dated versions (SCD type 2) and follows it through a change of id.</li>
-          <li><strong>It is checked every day.</strong> dbt tests run with each build, and this page only gets new numbers from a build that passed.</li>
+          <li><strong>Every build is tested.</strong> dbt checks the data each time, and this page only gets new numbers from a build that passed.</li>
           <li><strong>It costs about 15 cents a month</strong> at AWS list prices, rising to about 30 cents after a year as the history grows. Nothing runs between builds except the 15-minute copy.</li>
           <li><strong>No AWS keys are stored.</strong> GitHub signs in for an hour at a time, with a role that can't change the raw data.</li>
         </ul>

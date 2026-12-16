@@ -104,16 +104,26 @@ QUERIES = {
             select quake_id, network as listed_by from quake_revisions where version = 1
         )
         select
-            listed_by                                                           as network,
-            count(*)                                                            as quakes,
-            approx_percentile(date_diff('minute', origin_at, first_seen_at), 0.5) as median_minutes_to_list,
-            count_if(first_review_status = 'reviewed')                          as reviewed_when_listed,
-            count_if(reviewed_at is not null)                                   as reviewed,
-            count_if(revisions > 0)                                             as changed
-        from watched
-        join first_listed using (quake_id)
-        group by listed_by
-        order by quakes desc, listed_by
+            network,
+            quakes,
+            -- the mean of the middle two when the count is even, which approx_percentile isn't
+            (waits[(quakes + 1) / 2] + waits[(quakes + 2) / 2]) / 2.0           as median_minutes_to_list,
+            reviewed_when_listed,
+            reviewed,
+            changed
+        from (
+            select
+                listed_by                                                       as network,
+                count(*)                                                        as quakes,
+                array_sort(array_agg(date_diff('minute', origin_at, first_seen_at))) as waits,
+                count_if(first_review_status = 'reviewed')                      as reviewed_when_listed,
+                count_if(reviewed_at is not null)                               as reviewed,
+                count_if(revisions > 0)                                         as changed
+            from watched
+            join first_listed using (quake_id)
+            group by listed_by
+        )
+        order by quakes desc, network
     """,
     # The quake the page walks through: withdrawn by one network, back hours later from another.
     "example": """

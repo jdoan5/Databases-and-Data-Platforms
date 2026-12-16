@@ -91,7 +91,7 @@ The USGS earthquake feed keeps rewriting its records after the first report:
 magnitudes are revised on review, locations move, events are deleted.
 Aftershock lands a snapshot of the feed every 15 minutes, never overwriting
 one, so the revisions can be measured. Four stages, all Terraform, at a running
-cost of about $0:
+cost of about $0.15 a month at list price:
 
 1. **Land** (deployed): a Python Lambda, run every 15 minutes by EventBridge
    Scheduler, stores the past-day feed (about 215 events, 155 KB) in S3 byte for

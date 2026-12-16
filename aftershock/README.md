@@ -389,7 +389,7 @@ dbt build passes  ->  export_snapshot.py runs 7 queries, checks the result  ->  
 ```
 
 The page reads `snapshot.json` from the [`aftershock-data`](https://github.com/jdoan5/Databases-and-Data-Platforms/tree/aftershock-data)
-branch, which the daily run replaces. If that can't be read, it uses the copy saved beside it and says so. No visitor's
+branch, which each run that passes replaces. If that can't be read, it uses the copy saved beside it and says so. No visitor's
 browser talks to AWS.
 
 - **Bad data isn't published.** The export only runs after a build that passed, and refuses a file whose numbers
@@ -413,7 +413,9 @@ are. So:
   reviewed.
 - **A quake counts for the network that listed it first**, since another can take it over.
 - **Small groups wait.** The chart needs 30 quakes, and the table 10 from a network.
-- **Magnitude changes are only compared on the same scale.** A move from `ml` to `mw` isn't a correction of the same number.
+- **Magnitude changes are only compared on the same scale**, and only for earthquakes. A move from `ml` to `mw` isn't a
+  correction of the same number.
+- **The totals count every event in the feed**, which also lists a few explosions and quarry blasts.
 
 Times are when a copy of the feed first showed something, so they can be up to 15 minutes late.
 
@@ -432,16 +434,17 @@ the feed over 40 hours, with no gap longer than 15 minutes.
 
 | | |
 |---|---|
-| Quakes and changes | 667 quakes; 69 changes to 67 of them; 4 withdrawn by USGS |
+| Events and changes | 667 events, 654 of them earthquakes and the rest explosions, quarry blasts and one ice quake; 69 changes to 67 of them; 4 withdrawn by USGS |
 | How soon a quake is reviewed | of the 170 earthquakes watched for their full 24 hours, 64 (38%) had been reviewed by then. At 1 hour old it was 12 of the 133 listed (9%) |
-| How far a magnitude moves | 45 of the 52 changes on the same scale were about 0.3 or smaller; 22 raised the magnitude and 30 lowered it. 3 changes across scales are left out |
+| How far a magnitude moves | 45 of the 52 changes on the same scale were about 0.3 or smaller; 22 raised the magnitude and 30 lowered it. 3 changes across scales are left out, and so are 2 made as USGS relabelled the event a quarry blast |
 | How networks differ | the USGS national center's 19 and the Alaska Volcano Observatory's 11 were all reviewed before they were listed, typically 88 minutes and 20 hours after the quake. Northern California listed its 42 in about 9 minutes, and 1 was reviewed within the day |
-| Independent check | every published total, the review curve, the magnitude bins and the network table, recounted in Python from the 162 raw files without SQL: all match |
+| Independent check | every published total, the review curve, the magnitude bins and the network table, recounted in Python from the 162 raw files without SQL: all match, with waits in whole minutes |
 
 - **It is a small sample.** The 170 quakes all happened within 16 hours, so the shares will move as days are added. The
   page has the current ones.
-- **The recount found one mistake before the page went live.** The typical time to list used `approx_percentile`, which
+- **The recount found a mistake before the page went live.** The typical time to list used `approx_percentile`, which
   returns the upper of the two middle values when the count is even: 187 minutes for 12 quakes whose median was 137.5.
+  A second check found waits cut to whole minutes, up to a minute short. Builds after this one keep the seconds.
 
 ### Cost
 

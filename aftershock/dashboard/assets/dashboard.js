@@ -1,6 +1,6 @@
 // Aftershock dashboard: draws the JSON that export_snapshot.py writes.
 //
-// The daily build publishes fresh data to this repository's aftershock-data branch, and the page reads it from there.
+// Each build that passes publishes fresh data to this repository's aftershock-data branch, and the page reads it from there.
 // If that fails, it falls back to the copy saved beside the page and says so. Nothing here talks to AWS.
 // No framework and no chart library. Text from the data goes in as text, never as HTML.
 
@@ -93,14 +93,14 @@ function renderStamp(data, saved) {
   $('#stamp').replaceChildren(
     h('span', {}, h('strong', { text: 'Data up to ' }), h('time', { datetime: to, text: when(to) })),
     h('span', { text: `Collecting since ${when(from)}` }),
-    h('span', { text: saved ? 'Saved copy: the latest data could not be loaded' : 'From the daily build' }),
+    h('span', { text: saved ? 'Saved copy: the latest data could not be loaded' : 'From the last build that passed' }),
   );
 }
 
 function renderTiles(t) {
   const tiles = [
-    ['Quakes tracked', int(t.quakes), 'every event the feed listed'],
-    ['Changes recorded', int(t.changes), `to ${plural(t.changed_quakes, 'quake')}`],
+    ['Events tracked', int(t.quakes), 'everything the feed listed'],
+    ['Changes recorded', int(t.changes), `to ${plural(t.changed_quakes, 'event')}`],
     ['Withdrawn by USGS', int(t.withdrawn), 'left the feed before 24 hours'],
     ['Copies of the feed', int(t.snapshots), `longest gap ${duration(t.longest_gap_minutes)}`],
   ];
@@ -112,7 +112,7 @@ function renderTiles(t) {
 // Both wait for quakes that have been watched for a whole day.
 function waiting(totals, needs) {
   const ready = new Date(Date.parse(totals.started_at) + 24 * 3600e3).toISOString();
-  return h('p', { class: 'waiting', text: `To be fair, this only counts quakes watched for their full 24 hours. The first ones reach that at ${when(ready)}, and this fills in with the first daily build that has at least ${needs}.` });
+  return h('p', { class: 'waiting', text: `To be fair, this only counts quakes watched for their full 24 hours. The first ones reach that at ${when(ready)}, and this fills in with the first build that has at least ${needs}.` });
 }
 
 function renderReview(points, totals) {
@@ -243,7 +243,7 @@ function renderMagnitude(m) {
 
 function renderExample(versions) {
   $('#example').replaceChildren(table(
-    ['Version', 'Listed by', 'USGS id', 'Status', '#Magnitude', '#Moved', 'In the feed'],
+    ['Version', 'Listed by', 'USGS id', 'Status', '#Magnitude', '#Moved', 'Seen in the feed'],
     versions.map((v, i) => [
       i + 1, NETWORKS[v.network] || v.network, quakeLink(v.usgs_id, v.usgs_id), v.review_status, mag(v.magnitude),
       v.moved_km === null ? '–' : `${v.moved_km.toFixed(1)} km`, `${when(v.first_seen_at, { year: false })} to ${when(v.last_seen_at, { year: false })}`,

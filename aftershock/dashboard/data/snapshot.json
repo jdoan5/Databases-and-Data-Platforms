@@ -1,25 +1,158 @@
 {
  "schema": 1,
- "generated_at": "2026-12-15T16:46:24Z",
+ "generated_at": "2026-12-16T14:40:15Z",
  "totals": {
   "started_at": "2026-12-14T22:51:21Z",
-  "as_of": "2026-12-15T16:21:26Z",
-  "snapshots": 73,
+  "as_of": "2026-12-16T14:36:31Z",
+  "snapshots": 162,
   "longest_gap_minutes": 15,
-  "quakes": 439,
-  "changes": 34,
-  "changed_quakes": 32,
-  "withdrawn": 2
+  "quakes": 667,
+  "changes": 69,
+  "changed_quakes": 67,
+  "withdrawn": 4
  },
- "review": [],
+ "review": [
+  {
+   "hours": 1,
+   "listed": 133,
+   "reviewed": 12
+  },
+  {
+   "hours": 2,
+   "listed": 134,
+   "reviewed": 14
+  },
+  {
+   "hours": 3,
+   "listed": 136,
+   "reviewed": 16
+  },
+  {
+   "hours": 4,
+   "listed": 139,
+   "reviewed": 19
+  },
+  {
+   "hours": 5,
+   "listed": 140,
+   "reviewed": 21
+  },
+  {
+   "hours": 6,
+   "listed": 144,
+   "reviewed": 26
+  },
+  {
+   "hours": 7,
+   "listed": 147,
+   "reviewed": 31
+  },
+  {
+   "hours": 8,
+   "listed": 149,
+   "reviewed": 34
+  },
+  {
+   "hours": 9,
+   "listed": 152,
+   "reviewed": 37
+  },
+  {
+   "hours": 10,
+   "listed": 152,
+   "reviewed": 37
+  },
+  {
+   "hours": 11,
+   "listed": 152,
+   "reviewed": 37
+  },
+  {
+   "hours": 12,
+   "listed": 153,
+   "reviewed": 38
+  },
+  {
+   "hours": 13,
+   "listed": 154,
+   "reviewed": 39
+  },
+  {
+   "hours": 14,
+   "listed": 155,
+   "reviewed": 40
+  },
+  {
+   "hours": 15,
+   "listed": 156,
+   "reviewed": 41
+  },
+  {
+   "hours": 16,
+   "listed": 158,
+   "reviewed": 46
+  },
+  {
+   "hours": 17,
+   "listed": 160,
+   "reviewed": 50
+  },
+  {
+   "hours": 18,
+   "listed": 161,
+   "reviewed": 54
+  },
+  {
+   "hours": 19,
+   "listed": 162,
+   "reviewed": 56
+  },
+  {
+   "hours": 20,
+   "listed": 163,
+   "reviewed": 57
+  },
+  {
+   "hours": 21,
+   "listed": 164,
+   "reviewed": 58
+  },
+  {
+   "hours": 22,
+   "listed": 166,
+   "reviewed": 60
+  },
+  {
+   "hours": 23,
+   "listed": 168,
+   "reviewed": 62
+  },
+  {
+   "hours": 24,
+   "listed": 170,
+   "reviewed": 64
+  }
+ ],
  "magnitude": {
-  "same_scale": 29,
-  "raised": 18,
-  "within_0_3": 27,
-  "other_scale": 0,
+  "same_scale": 52,
+  "raised": 22,
+  "within_0_3": 45,
+  "other_scale": 3,
   "bins": [
    {
     "change": -0.9,
+    "changes": 1
+   },
+   {
+    "change": -0.6,
+    "changes": 1
+   },
+   {
+    "change": -0.5,
+    "changes": 1
+   },
+   {
+    "change": -0.4,
     "changes": 1
    },
    {
@@ -27,12 +160,16 @@
     "changes": 3
    },
    {
+    "change": -0.2,
+    "changes": 2
+   },
+   {
     "change": -0.1,
-    "changes": 5
+    "changes": 13
    },
    {
     "change": 0.0,
-    "changes": 2
+    "changes": 9
    },
    {
     "change": 0.1,
@@ -40,7 +177,7 @@
    },
    {
     "change": 0.2,
-    "changes": 7
+    "changes": 8
    },
    {
     "change": 0.3,
@@ -48,6 +185,10 @@
    },
    {
     "change": 0.4,
+    "changes": 2
+   },
+   {
+    "change": 0.5,
     "changes": 1
    }
   ],
@@ -60,36 +201,141 @@
     "changed_at": "2026-12-15T06:13:25Z"
    },
    {
-    "usgs_id": "aka2026ysxgzx",
-    "place": "90 km NNW of Aleneva, Alaska",
-    "before": 2.9,
-    "after": 3.3,
-    "changed_at": "2026-12-15T01:54:05Z"
+    "usgs_id": "us7000u6fv",
+    "place": "225 km SE of Chiniak, Alaska",
+    "before": 3.5,
+    "after": 2.9,
+    "changed_at": "2026-12-16T04:44:08Z"
    },
    {
-    "usgs_id": "hv75084752",
-    "place": "7 km W of P\u0101hala, Hawaii",
-    "before": 2.58,
-    "after": 2.25,
-    "changed_at": "2026-12-15T01:00:21Z"
+    "usgs_id": "us7000u6fr",
+    "place": "229 km SE of Chiniak, Alaska",
+    "before": 3.3,
+    "after": 2.8,
+    "changed_at": "2026-12-16T03:34:35Z"
    },
    {
-    "usgs_id": "aka2026ytaydl",
-    "place": "4 km SSE of Fox, Alaska",
-    "before": 1.3,
+    "usgs_id": "aka2026yulgxu",
+    "place": "6 km NW of Sutton-Alpine, Alaska",
+    "before": 1.1,
     "after": 1.6,
-    "changed_at": "2026-12-15T04:07:14Z"
+    "changed_at": "2026-12-15T21:52:04Z"
    },
    {
-    "usgs_id": "aka2026yrprhb",
-    "place": "64 km WSW of Nanwalek, Alaska",
-    "before": 2.0,
-    "after": 2.3,
-    "changed_at": "2026-12-15T00:22:40Z"
+    "usgs_id": "aka2026yvctwk",
+    "place": "81 km ESE of Egegik, Alaska",
+    "before": 2.3,
+    "after": 2.7,
+    "changed_at": "2026-12-16T06:37:54Z"
    }
   ]
  },
- "networks": [],
+ "networks": [
+  {
+   "network": "ak",
+   "quakes": 50,
+   "median_minutes_to_list": 10.0,
+   "reviewed_when_listed": 1,
+   "reviewed": 2,
+   "changed": 5
+  },
+  {
+   "network": "nc",
+   "quakes": 42,
+   "median_minutes_to_list": 9.0,
+   "reviewed_when_listed": 0,
+   "reviewed": 1,
+   "changed": 1
+  },
+  {
+   "network": "ci",
+   "quakes": 22,
+   "median_minutes_to_list": 7.5,
+   "reviewed_when_listed": 2,
+   "reviewed": 14,
+   "changed": 12
+  },
+  {
+   "network": "us",
+   "quakes": 19,
+   "median_minutes_to_list": 88.0,
+   "reviewed_when_listed": 19,
+   "reviewed": 19,
+   "changed": 3
+  },
+  {
+   "network": "av",
+   "quakes": 11,
+   "median_minutes_to_list": 1188.0,
+   "reviewed_when_listed": 11,
+   "reviewed": 11,
+   "changed": 0
+  },
+  {
+   "network": "hv",
+   "quakes": 10,
+   "median_minutes_to_list": 11.5,
+   "reviewed_when_listed": 0,
+   "reviewed": 3,
+   "changed": 3
+  },
+  {
+   "network": "tx",
+   "quakes": 6,
+   "median_minutes_to_list": 798.0,
+   "reviewed_when_listed": 6,
+   "reviewed": 6,
+   "changed": 0
+  },
+  {
+   "network": "nn",
+   "quakes": 3,
+   "median_minutes_to_list": 16.0,
+   "reviewed_when_listed": 1,
+   "reviewed": 1,
+   "changed": 0
+  },
+  {
+   "network": "mb",
+   "quakes": 2,
+   "median_minutes_to_list": 450.5,
+   "reviewed_when_listed": 2,
+   "reviewed": 2,
+   "changed": 0
+  },
+  {
+   "network": "se",
+   "quakes": 2,
+   "median_minutes_to_list": 386.0,
+   "reviewed_when_listed": 2,
+   "reviewed": 2,
+   "changed": 0
+  },
+  {
+   "network": "pr",
+   "quakes": 1,
+   "median_minutes_to_list": 29.0,
+   "reviewed_when_listed": 1,
+   "reviewed": 1,
+   "changed": 0
+  },
+  {
+   "network": "uu",
+   "quakes": 1,
+   "median_minutes_to_list": 480.0,
+   "reviewed_when_listed": 1,
+   "reviewed": 1,
+   "changed": 0
+  },
+  {
+   "network": "uw",
+   "quakes": 1,
+   "median_minutes_to_list": 439.0,
+   "reviewed_when_listed": 1,
+   "reviewed": 1,
+   "changed": 0
+  }
+ ],
  "example": [
   {
    "version": 1,

@@ -25,7 +25,7 @@ would miss most of them ([why](#feed-choice-and-its-limits)).
 | 1 | Land | Terraform: an S3 bucket, a Python Lambda that fetches the USGS feed every 15 minutes (EventBridge Scheduler) and stores the raw GeoJSON unchanged, partitioned by date; logs with 7-day retention; a $5 budget alert | Done: deployed 2026-12-14 and landing every 15 minutes ([results](#results)) |
 | 2 | Model | dbt on Athena with Iceberg tables: typed snapshots loaded incrementally (`MERGE`), every revision of each quake as history (SCD type 2), and its current state; dbt tests | Done: built 2026-12-15, matches an independent rebuild row for row ([results](#results-1)) |
 | 3 | Automate | A scheduled GitHub Actions run of `dbt build` against Athena, authenticated with OIDC (no stored AWS keys), with freshness and data tests | Done: first run on GitHub 2026-12-15 ([results](#results-2)) |
-| 4 | Show | The measured findings (magnitude drift after first report, time to review, deletions), a static dashboard on johnvdoan.com, and the measured monthly cost | Built, not published yet |
+| 4 | Show | The measured findings (magnitude drift after first report, time to review, deletions), a static dashboard on johnvdoan.com, and the monthly cost at list price | Done: published 2026-12-16 at [johnvdoan.com/aftershock](https://johnvdoan.com/aftershock/) ([results](#results-3)) |
 
 ## Data
 
@@ -370,8 +370,9 @@ Two runs on GitHub on 2026-12-15, started by hand:
   `ci.tf` instead of creating it.
 - **GitHub switches off scheduled workflows after 60 days without activity in a public repository.** It emails first, and
   one click turns them back on. The raw feed is unaffected: it lands from AWS.
-- **A scheduled run can start late** when GitHub is busy. Nothing depends on the exact time: the next build loads
-  whatever is missing.
+- **A scheduled run can start late, or be skipped,** when GitHub is busy. Nothing depends on the exact time: the next
+  build loads whatever is missing. The first one, due at 07:23 UTC on 2026-12-16, had not started seven hours later, so
+  every run up to then was started by hand.
 
 ---
 
@@ -423,6 +424,24 @@ make dashboard-data     # query the tables and rewrite dashboard/data/snapshot.j
 make dashboard-serve    # http://127.0.0.1:5290/
 make dashboard-publish  # copy the page into the portfolio repository; doesn't commit
 ```
+
+### Results
+
+The run of 2026-12-16 14:38 UTC, started by hand: 31 of 31 steps passed, and the data it published covers 162 copies of
+the feed over 40 hours, with no gap longer than 15 minutes.
+
+| | |
+|---|---|
+| Quakes and changes | 667 quakes; 69 changes to 67 of them; 4 withdrawn by USGS |
+| How soon a quake is reviewed | of the 170 earthquakes watched for their full 24 hours, 64 (38%) had been reviewed by then. At 1 hour old it was 12 of the 133 listed (9%) |
+| How far a magnitude moves | 45 of the 52 changes on the same scale were about 0.3 or smaller; 22 raised the magnitude and 30 lowered it. 3 changes across scales are left out |
+| How networks differ | the USGS national center's 19 and the Alaska Volcano Observatory's 11 were all reviewed before they were listed, typically 88 minutes and 20 hours after the quake. Northern California listed its 42 in about 9 minutes, and 1 was reviewed within the day |
+| Independent check | every published total, the review curve, the magnitude bins and the network table, recounted in Python from the 162 raw files without SQL: all match |
+
+- **It is a small sample.** The 170 quakes all happened within 16 hours, so the shares will move as days are added. The
+  page has the current ones.
+- **The recount found one mistake before the page went live.** The typical time to list used `approx_percentile`, which
+  returns the upper of the two middle values when the count is even: 187 minutes for 12 quakes whose median was 137.5.
 
 ### Cost
 

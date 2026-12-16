@@ -85,7 +85,7 @@ npm ci && npm run dev    # http://localhost:5173/?debug=1
 Node 22.22+ or 24. The BigQuery, Spark and Airflow stages need a Google Cloud
 project; the Tagline README has the commands.
 
-### [`aftershock/`](aftershock/) — an AWS lakehouse for a feed that revises itself (in progress)
+### [`aftershock/`](aftershock/) — an AWS lakehouse for a feed that revises itself
 
 The USGS earthquake feed keeps rewriting its records after the first report:
 magnitudes are revised on review, locations move, events are deleted.
@@ -105,12 +105,13 @@ cost of about $0:
    through a change of id and tells one that USGS withdrew from one that merely
    aged out of the feed. 27 dbt tests, and an independent rebuild of the history
    in Python matches it row for row.
-3. **Automate** (running): GitHub Actions checks every day that the feed is still
-   landing, then runs `dbt build`. It signs in to AWS with OIDC, so no key is
+3. **Automate** (built): a GitHub Actions job, scheduled daily, checks that the feed
+   is still landing, then runs `dbt build`. It signs in to AWS with OIDC, so no key is
    stored, through a role that only this repository's `main` branch can use and
    that can't change the raw files.
-4. **Show** (built): a static dashboard that the daily run keeps up to date: how
-   soon quakes are reviewed, how far magnitudes move, and how networks differ.
+4. **Show** ([live](https://johnvdoan.com/aftershock/)): a static dashboard that reads
+   what the last passing run published: how soon quakes are reviewed, how far
+   magnitudes move, and how networks differ.
 
 ```bash
 cd aftershock

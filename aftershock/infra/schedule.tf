@@ -65,10 +65,8 @@ resource "aws_scheduler_schedule" "ingest" {
     role_arn = aws_iam_role.scheduler.arn
 
     # Logged by the function, so a scheduled run can be told from a manual one and matched to its slot.
-    input = jsonencode({
-      trigger        = "schedule"
-      scheduled_time = "<aws.scheduler.scheduled-time>"
-    })
+    # Not jsonencode: it writes < and > as \u003c and \u003e, and Scheduler then leaves the placeholder as it is.
+    input = "{\"trigger\":\"schedule\",\"scheduled_time\":\"<aws.scheduler.scheduled-time>\"}"
 
     # Retries of the hand-off to Lambda (throttling, a service error). Errors inside the function are retried by
     # Lambda; see aws_lambda_function_event_invoke_config in ingest.tf.

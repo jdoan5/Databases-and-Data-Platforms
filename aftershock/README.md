@@ -100,7 +100,7 @@ s3://aftershock-raw-<6 hex>/raw/usgs/all_day/dt=2026-12-14/hour=22/1797286527000
 - **One log line per run,** JSON, besides Lambda's START/END/REPORT lines:
 
   ```json
-  {"status":"ok","trigger":"schedule","scheduled_time":"2026-12-14T22:15:00Z","request_id":"…","key":"raw/usgs/all_day/dt=2026-12-14/hour=22/1797286527000.geojson","generated":1797286527000,"event_count":214,"bytes":152908,"new":true,"ms":…}
+  {"status":"ok","trigger":"schedule","scheduled_time":"2026-12-17T03:06:40Z","request_id":"…","key":"raw/usgs/all_day/dt=2026-12-17/hour=03/1797476812000.geojson","generated":1797476812000,"event_count":203,"bytes":144868,"new":true,"ms":1397}
   ```
 
   A failed run logs `"status":"error"` with the exception's type and message, and the Python runtime adds its
@@ -371,8 +371,8 @@ Two runs on GitHub on 2026-12-15, started by hand:
 - **GitHub switches off scheduled workflows after 60 days without activity in a public repository.** It emails first, and
   one click turns them back on. The raw feed is unaffected: it lands from AWS.
 - **A scheduled run can start late, or be skipped,** when GitHub is busy. Nothing depends on the exact time: the next
-  build loads whatever is missing. The first one, due at 07:23 UTC on 2026-12-16, had not started seven hours later, so
-  every run up to then was started by hand.
+  build loads whatever is missing. The first one, due at 07:23 UTC on 2026-12-16, started at 18:02 UTC, over 10 hours
+  late, and passed.
 
 ---
 

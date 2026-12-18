@@ -1,0 +1,389 @@
+{
+ "schema": 1,
+ "generated_at": "2026-12-18T14:00:09Z",
+ "totals": {
+  "started_at": "2026-12-14T22:51:21Z",
+  "as_of": "2026-12-18T13:51:01Z",
+  "snapshots": 351,
+  "longest_gap_minutes": 16,
+  "quakes": 1101,
+  "changes": 201,
+  "changed_quakes": 166,
+  "withdrawn": 7
+ },
+ "review": [
+  {
+   "hours": 1,
+   "listed": 484,
+   "reviewed": 69
+  },
+  {
+   "hours": 2,
+   "listed": 505,
+   "reviewed": 97
+  },
+  {
+   "hours": 3,
+   "listed": 517,
+   "reviewed": 115
+  },
+  {
+   "hours": 4,
+   "listed": 530,
+   "reviewed": 131
+  },
+  {
+   "hours": 5,
+   "listed": 538,
+   "reviewed": 142
+  },
+  {
+   "hours": 6,
+   "listed": 550,
+   "reviewed": 158
+  },
+  {
+   "hours": 7,
+   "listed": 560,
+   "reviewed": 174
+  },
+  {
+   "hours": 8,
+   "listed": 566,
+   "reviewed": 183
+  },
+  {
+   "hours": 9,
+   "listed": 576,
+   "reviewed": 194
+  },
+  {
+   "hours": 10,
+   "listed": 580,
+   "reviewed": 200
+  },
+  {
+   "hours": 11,
+   "listed": 584,
+   "reviewed": 205
+  },
+  {
+   "hours": 12,
+   "listed": 589,
+   "reviewed": 212
+  },
+  {
+   "hours": 13,
+   "listed": 596,
+   "reviewed": 225
+  },
+  {
+   "hours": 14,
+   "listed": 601,
+   "reviewed": 234
+  },
+  {
+   "hours": 15,
+   "listed": 603,
+   "reviewed": 236
+  },
+  {
+   "hours": 16,
+   "listed": 608,
+   "reviewed": 246
+  },
+  {
+   "hours": 17,
+   "listed": 611,
+   "reviewed": 252
+  },
+  {
+   "hours": 18,
+   "listed": 613,
+   "reviewed": 258
+  },
+  {
+   "hours": 19,
+   "listed": 615,
+   "reviewed": 265
+  },
+  {
+   "hours": 20,
+   "listed": 619,
+   "reviewed": 269
+  },
+  {
+   "hours": 21,
+   "listed": 621,
+   "reviewed": 272
+  },
+  {
+   "hours": 22,
+   "listed": 624,
+   "reviewed": 275
+  },
+  {
+   "hours": 23,
+   "listed": 626,
+   "reviewed": 279
+  },
+  {
+   "hours": 24,
+   "listed": 629,
+   "reviewed": 282
+  }
+ ],
+ "magnitude": {
+  "same_scale": 115,
+  "raised": 36,
+  "within_0_3": 101,
+  "other_scale": 11,
+  "bins": [
+   {
+    "change": -1.0,
+    "changes": 2
+   },
+   {
+    "change": -0.9,
+    "changes": 1
+   },
+   {
+    "change": -0.8,
+    "changes": 1
+   },
+   {
+    "change": -0.7,
+    "changes": 1
+   },
+   {
+    "change": -0.6,
+    "changes": 1
+   },
+   {
+    "change": -0.5,
+    "changes": 3
+   },
+   {
+    "change": -0.4,
+    "changes": 2
+   },
+   {
+    "change": -0.3,
+    "changes": 12
+   },
+   {
+    "change": -0.2,
+    "changes": 15
+   },
+   {
+    "change": -0.1,
+    "changes": 24
+   },
+   {
+    "change": 0.0,
+    "changes": 24
+   },
+   {
+    "change": 0.1,
+    "changes": 9
+   },
+   {
+    "change": 0.2,
+    "changes": 10
+   },
+   {
+    "change": 0.3,
+    "changes": 7
+   },
+   {
+    "change": 0.4,
+    "changes": 2
+   },
+   {
+    "change": 0.5,
+    "changes": 1
+   }
+  ],
+  "biggest": [
+   {
+    "usgs_id": "ci41591456",
+    "place": "4 km WSW of Anza, CA",
+    "before": 1.31,
+    "after": -0.12,
+    "changed_at": "2026-12-17T19:23:57Z"
+   },
+   {
+    "usgs_id": "ci41590952",
+    "place": "4 km WSW of Anza, CA",
+    "before": 1.21,
+    "after": 0.24,
+    "changed_at": "2026-12-16T18:22:48Z"
+   },
+   {
+    "usgs_id": "av93070294",
+    "place": "67 km SSW of Ugashik, Alaska",
+    "before": 1.2,
+    "after": 0.28,
+    "changed_at": "2026-12-15T06:13:25Z"
+   },
+   {
+    "usgs_id": "ci41591288",
+    "place": "7 km N of Anza, CA",
+    "before": 1.13,
+    "after": 0.33,
+    "changed_at": "2026-12-17T18:11:48Z"
+   },
+   {
+    "usgs_id": "ci41591512",
+    "place": "8 km WSW of Manhattan Beach, CA",
+    "before": 2.33,
+    "after": 1.68,
+    "changed_at": "2026-12-17T21:46:17Z"
+   }
+  ]
+ },
+ "networks": [
+  {
+   "network": "ak",
+   "quakes": 162,
+   "median_minutes_to_list": 8.966666666666667,
+   "reviewed_when_listed": 8,
+   "reviewed": 14,
+   "changed": 19
+  },
+  {
+   "network": "nc",
+   "quakes": 150,
+   "median_minutes_to_list": 9.958333333333334,
+   "reviewed_when_listed": 0,
+   "reviewed": 1,
+   "changed": 1
+  },
+  {
+   "network": "ci",
+   "quakes": 100,
+   "median_minutes_to_list": 10.841666666666667,
+   "reviewed_when_listed": 10,
+   "reviewed": 75,
+   "changed": 74
+  },
+  {
+   "network": "us",
+   "quakes": 55,
+   "median_minutes_to_list": 32.21666666666667,
+   "reviewed_when_listed": 55,
+   "reviewed": 55,
+   "changed": 7
+  },
+  {
+   "network": "tx",
+   "quakes": 42,
+   "median_minutes_to_list": 342.01666666666665,
+   "reviewed_when_listed": 42,
+   "reviewed": 42,
+   "changed": 0
+  },
+  {
+   "network": "hv",
+   "quakes": 30,
+   "median_minutes_to_list": 11.283333333333333,
+   "reviewed_when_listed": 0,
+   "reviewed": 12,
+   "changed": 12
+  },
+  {
+   "network": "av",
+   "quakes": 26,
+   "median_minutes_to_list": 858.5583333333334,
+   "reviewed_when_listed": 26,
+   "reviewed": 26,
+   "changed": 0
+  },
+  {
+   "network": "uu",
+   "quakes": 16,
+   "median_minutes_to_list": 329.0666666666667,
+   "reviewed_when_listed": 16,
+   "reviewed": 16,
+   "changed": 0
+  },
+  {
+   "network": "nn",
+   "quakes": 12,
+   "median_minutes_to_list": 10.641666666666666,
+   "reviewed_when_listed": 1,
+   "reviewed": 5,
+   "changed": 4
+  },
+  {
+   "network": "pr",
+   "quakes": 12,
+   "median_minutes_to_list": 35.96666666666667,
+   "reviewed_when_listed": 12,
+   "reviewed": 12,
+   "changed": 0
+  },
+  {
+   "network": "uw",
+   "quakes": 12,
+   "median_minutes_to_list": 175.61666666666667,
+   "reviewed_when_listed": 12,
+   "reviewed": 12,
+   "changed": 2
+  },
+  {
+   "network": "mb",
+   "quakes": 5,
+   "median_minutes_to_list": 552.0333333333333,
+   "reviewed_when_listed": 5,
+   "reviewed": 5,
+   "changed": 0
+  },
+  {
+   "network": "nm",
+   "quakes": 3,
+   "median_minutes_to_list": 737.55,
+   "reviewed_when_listed": 3,
+   "reviewed": 3,
+   "changed": 1
+  },
+  {
+   "network": "ok",
+   "quakes": 2,
+   "median_minutes_to_list": 16.375,
+   "reviewed_when_listed": 1,
+   "reviewed": 2,
+   "changed": 1
+  },
+  {
+   "network": "se",
+   "quakes": 2,
+   "median_minutes_to_list": 386.45000000000005,
+   "reviewed_when_listed": 2,
+   "reviewed": 2,
+   "changed": 0
+  }
+ ],
+ "example": [
+  {
+   "version": 1,
+   "usgs_id": "aka2026yrslqk",
+   "network": "ak",
+   "review_status": "automatic",
+   "magnitude": 1.2,
+   "moved_km": null,
+   "first_seen_at": "2026-12-14T22:51:21Z",
+   "last_seen_at": "2026-12-15T01:06:21Z"
+  },
+  {
+   "version": 2,
+   "usgs_id": "av93070294",
+   "network": "av",
+   "review_status": "reviewed",
+   "magnitude": 0.28,
+   "moved_km": 7.96,
+   "first_seen_at": "2026-12-15T06:21:21Z",
+   "last_seen_at": "2026-12-15T10:21:21Z"
+  }
+ ]
+}

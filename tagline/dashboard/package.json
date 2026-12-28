@@ -11,7 +11,7 @@
     "screenshot": "node screenshot.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0",
+    "@playwright/test": "^1.66.1",
     "ajv": "^8.20.0"
   },
   "engines": {

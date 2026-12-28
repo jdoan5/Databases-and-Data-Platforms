@@ -348,7 +348,8 @@ aws iam get-role --role-name aftershock-dbt-role --query Role.RoleId --output te
 ```
 
 Every step of the job can request the token, so the actions are pinned to commits and all 74 Python packages to
-versions ([`constraints.txt`](dbt/constraints.txt)). Nothing updates those pins by itself.
+versions ([`constraints.txt`](dbt/constraints.txt)). Nothing updates those pins by itself. The job uses no pip cache,
+because the repository's other workflows can write to it.
 
 ### Results
 
@@ -396,7 +397,7 @@ browser talks to AWS.
   disagree with each other, or that holds anything like an AWS account id or a bucket name. The page then keeps its
   last good data, and shows its date. An outage of more than two hours can hold it back for two daily runs.
 - **The two jobs are separate.** The one that signs in to AWS can't write to the repository. The one that writes to the
-  repository can't sign in to AWS.
+  repository can't sign in to AWS, and takes only `snapshot.json` from the first.
 
 ### Counting quakes fairly
 

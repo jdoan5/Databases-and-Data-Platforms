@@ -21,7 +21,10 @@ services:
       # option of ever doing pg_rewind or failover work off this volume.
       POSTGRES_INITDB_ARGS: "--data-checksums"
     ports:
-      - "55432:5432"          # not 5432 — leaves any local Postgres alone
+      # 127.0.0.1: only this machine can connect. The password above is public, and
+      # without an address Docker publishes the port to the whole network.
+      # Not 5432, so any local Postgres is left alone.
+      - "127.0.0.1:55432:5432"
     shm_size: 1gb             # the 64MB default starves parallel workers
     volumes:
       - qpf_pgdata:/var/lib/postgresql/data

@@ -6,7 +6,7 @@ as of 2026-08-31. They are the *baseline* schema this project measures against.
 | File | Role here |
 |---|---|
 | `01_schema.sql` | tables, enums, constraints, the nine original indexes |
-| `04_views.sql`  | the five views that supply Q01, Q02, Q03 |
+| `04_views.sql`  | the five views; Q01 and Q02 read them, and Q03 repeats one with a fixed date |
 | `05_triggers.sql` | `apply_stock_movement()` — deliberately **disabled** during bulk load |
 | `06_procedures.sql` | `transfer_stock()`, `receive_purchase_order()` |
 

@@ -1,14 +1,28 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-
+# Dependabot opens a pull request when a newer version is out. Nothing changes until one is merged.
+# Security alerts don't depend on this file.
+#
+# Left out on purpose: the Python, Spark and Postgres versions. They are pinned for reasons written next to them, and
+# a new version needs more than the checks that run on a pull request (see aftershock/dbt/constraints.txt).
 version: 2
 updates:
-  - package-ecosystem: "" # See documentation for possible values
-    directory: "/" # Location of package manifests
+  # Tagline's JavaScript: the site, the dashboard and the simulator.
+  - package-ecosystem: "npm"
+    directories:
+      - "/tagline/site"
+      - "/tagline/dashboard"
+      - "/tagline/simulator"
     schedule:
       interval: "weekly"
+    groups:
+      npm-minor-and-patch: # these share a pull request; each major version gets its own
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
-
-      
+  # The actions used in .github/workflows.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]

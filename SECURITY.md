@@ -1,21 +1,18 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+This repository holds portfolio projects. Only the current `main` branch is maintained: there are no releases, and no
+older versions that get fixes.
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+## Reporting a vulnerability
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+Please don't open a public issue. Report it privately through GitHub instead:
+[open a private report](https://github.com/jdoan5/Databases-and-Data-Platforms/security/advisories/new). You need to be
+signed in to GitHub.
 
-## Reporting a Vulnerability
+It helps to include:
 
-Use this section to tell people how to report a vulnerability.
+- the project and file it affects
+- the steps to reproduce it
+- what someone could do with it
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+There is no set response time. The reply, and the fix if one is needed, will be in the same report.

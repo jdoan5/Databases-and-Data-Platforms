@@ -17,6 +17,11 @@ updates:
       npm-minor-and-patch: # these share a pull request; each major version gets its own
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    ignore:
+      # Its major version should match the Node version Tagline runs on (24). Newer types would let code that needs a
+      # newer Node pass the type check, then fail when run. Move it by hand, together with node-version in the workflows.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   # The actions used in .github/workflows.
   - package-ecosystem: "github-actions"
